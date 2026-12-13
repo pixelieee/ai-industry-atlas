@@ -916,9 +916,13 @@ html, body {
   }
   .domain-nav {
     order: 3;
+    flex: 0 0 100%;
     width: 100%;
-    height: 36px;
+    height: 38px;
     border-top: 1px solid var(--hairline);
+    margin: 0 -12px;
+    padding: 0 8px;
+    width: calc(100% + 24px);
   }
   .brand-ver, .telemetry-hint, .cmd-text { display: none; }
   .subbar {
