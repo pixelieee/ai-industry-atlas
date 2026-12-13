@@ -102,6 +102,8 @@
     .layer-row { grid-template-columns: 1fr; }
     .layer-meta { border-right: none; border-bottom: 1px solid var(--border, #e2e8f0); padding-right: 0; padding-bottom: 6px; }
   }
+
+  @media (max-width: 560px) { .cards-grid, .ins-grid { grid-template-columns: 1fr !important; } .node-card, .ins-box, .topbar, .layer-row { min-width: 0; } .title-block h1 { font-size: 14px; } }
 </style>
 </head>
 <body>

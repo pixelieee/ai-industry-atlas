@@ -54,6 +54,7 @@
     border: 1px solid var(--border);
     border-radius: var(--radius);
   }
+  .brand { min-width: 0; flex: 1 1 260px; }
   .brand h1 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -0.01em; }
   .brand p { margin: 3px 0 0; font-size: 12.5px; color: var(--muted-fg); }
   .hdr-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -130,6 +131,7 @@
     font-size: 12px;
   }
   .viewer-bar strong { font-size: 12.5px; }
+  .viewer-bar > div { min-width: 0; word-break: break-word; }
   .viewer-frame {
     width: 100%;
     min-height: 920px;
@@ -151,7 +153,10 @@
   }
   @media (max-width: 640px) {
     .tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .shell { padding: 10px 12px 20px; }
+    .shell { padding: 10px 10px 20px; max-width: 100vw; overflow-x: hidden; }
+    .tab { padding: 8px 9px; min-width: 0; }
+    .tab-title { font-size: 12px; word-break: break-word; }
+    .tab-sub { font-size: 10.5px; word-break: break-word; }
   }
 </style>
 </head>
@@ -254,7 +259,7 @@ function applyFrameTheme() {
     } else {
       ['--background','--foreground','--card','--muted','--muted-foreground','--border','--primary','--primary-foreground','--accent','--accent-foreground'].forEach(k => root.style.removeProperty(k));
     }
-    doc.body.style.padding = '14px';
+    doc.body.style.padding = window.innerWidth <= 560 ? '8px' : '14px';
     resizeFrame();
   } catch (e) {}
 }
