@@ -54,14 +54,12 @@
     <div class="hero-inner">
       <div class="hero-copy">
         <h1 class="hero-title">AI 全产业链<br />系统架构图谱</h1>
-        <p class="hero-lead">
-          自由缩放、拖拽节点、实时追踪跨层依赖，并一键直达全栈开源仓库；同步收录「初学→进阶→精通」一手学习路线图，以及海外 10 家 × 国内 9 家一线 AI 岗位全景对照。
-        </p>
+        <p class="hero-lead">AI 全栈架构图谱，直连开源仓、路线与岗位。</p>
         <div class="hero-cta-row">
-          <a class="cta-primary" href="#workspace" id="heroCanvasCta">进入 2D 拓扑画布</a>
-          <button type="button" class="cta-ghost" id="heroRoadmapBtn">入行指南（初学→精通）</button>
-          <button type="button" class="cta-ghost" id="heroCareersBtn">一线岗位全景</button>
-          <button type="button" class="cta-ghost" id="heroSearchBtn">检索开源仓库</button>
+          <a class="cta-primary" href="#workspace" id="heroCanvasCta">进入 2D 画布</a>
+          <button type="button" class="cta-ghost" id="heroRoadmapBtn">入行指南</button>
+          <button type="button" class="cta-ghost" id="heroCareersBtn">一线岗位</button>
+          <button type="button" class="cta-ghost" id="heroSearchBtn">检索开源仓</button>
         </div>
         <div class="hero-metrics" id="heroMetrics"></div>
       </div>
@@ -92,8 +90,8 @@
         <h2 class="ws-title" id="wsTitle"></h2>
         <div class="ws-controls">
           <div class="seg-control" id="viewSwitch" role="tablist" aria-label="视图模式">
-            <button type="button" class="seg-btn active" data-view="canvas" role="tab">2D 无限画布</button>
-            <button type="button" class="seg-btn" data-view="matrix" role="tab">工程清表</button>
+            <button type="button" class="seg-btn active" data-view="canvas" role="tab">2D 画布</button>
+            <button type="button" class="seg-btn" data-view="matrix" role="tab">层级卡片</button>
           </div>
           <div class="seg-control" id="ecoSwitch" role="group" aria-label="芯片生态筛选">
             <button type="button" class="seg-btn active" data-eco="both">双生态</button>
@@ -124,9 +122,15 @@
         <span class="legend-item"><i class="legend-dot" style="background:var(--accent)"></i>通用核心模块</span>
       </div>
 
-      <!-- TOP-RIGHT FLOATING HINT -->
-      <div class="canvas-hint" aria-hidden="true">
-        拖拽空白平移 · Ctrl+滚轮缩放 · 拖动节点重排 · 点击芯片直达仓库
+      <!-- TOP-RIGHT COMPACT HELP TRIGGER -->
+      <div class="canvas-help-wrap" id="canvasHelpWrap">
+        <button type="button" class="canvas-help-btn" id="canvasHelpBtn" aria-label="画布操作提示" aria-expanded="false" aria-controls="canvasHelpPop" title="画布操作">?</button>
+        <div class="canvas-help-pop" id="canvasHelpPop" role="tooltip">
+          <div><strong>平移</strong> 拖拽空白区</div>
+          <div><strong>缩放</strong> Ctrl+滚轮 / + − / 0</div>
+          <div><strong>节点</strong> 拖动重排 · 点击看联动</div>
+          <div><strong>仓库</strong> 点击芯片直达开源仓</div>
+        </div>
       </div>
 
       <!-- BOTTOM-LEFT CANVAS HUD (ZOOM / FIT / RESET / FULLSCREEN / EXPORT SVG & PNG) -->
@@ -188,7 +192,28 @@
     </div>
   </footer>
 
+  <!-- MOBILE BOTTOM TABBAR (<=768px) -->
+  <nav class="mobile-tabbar" id="mobileTabbar" aria-label="底部主导航">
+    <button type="button" class="mtab-btn active" data-mtab="atlas">
+      <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+      <span>架构</span>
+    </button>
+    <button type="button" class="mtab-btn" data-mtab="roadmap">
+      <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+      <span>入行</span>
+    </button>
+    <button type="button" class="mtab-btn" data-mtab="careers">
+      <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+      <span>岗位</span>
+    </button>
+    <button type="button" class="mtab-btn" data-mtab="search">
+      <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <span>检索</span>
+    </button>
+  </nav>
+
   <script src="./data/repo-links.js"></script>
+  <script src="./data/brand-icons.js"></script>
   <script src="./data/atlas-data.js"></script>
   <script src="./data/guide-data.js"></script>
   <script src="./app.js"></script>

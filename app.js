@@ -2,8 +2,13 @@
 (function () {
   const DATA = window.ATLAS_DATA;
   const GUIDE = window.ATLAS_GUIDE_DATA || null;
+  const ICONS = window.ATLAS_ICONS || { ui: {}, companies: {}, repos: {} };
   const DOMAINS = DATA.domains;
   const resolveRepoParts = window.resolveAtlasRepoParts || (t => [{ label: t, url: null }]);
+  const renderBrandMark = window.renderAtlasBrandMark || (() => '');
+  const renderRepoGlyph = window.renderAtlasRepoGlyph || (() => '');
+  const uiIcon = key => (ICONS.ui && ICONS.ui[key]) || '';
+  const isMobileViewport = () => window.matchMedia('(max-width: 768px)').matches;
 
   // Global index & live stats
   const ALL_NODES = [];
@@ -63,10 +68,11 @@
     domainId: 'infra',
     lensId: 'all',
     eco: 'both',
-    view: 'canvas',
+    view: isMobileViewport() ? 'matrix' : 'canvas',
     // Guide filter states
     rmSector: 'all',
     rmStage: 'all',
+    careerTier: 'all',
     careerRegion: 'all',
     careerRole: 'all',
     selectedId: null,
@@ -121,6 +127,9 @@
   const cmdInputEl = document.getElementById('cmdInput');
   const cmdListEl = document.getElementById('cmdList');
   const toastEl = document.getElementById('toast');
+  const mobileTabbarEl = document.getElementById('mobileTabbar');
+  const canvasHelpWrapEl = document.getElementById('canvasHelpWrap');
+  const canvasHelpBtnEl = document.getElementById('canvasHelpBtn');
 
   function getDomain() { return DOMAIN_BY_ID[state.domainId] || DOMAINS[0]; }
 
@@ -142,17 +151,18 @@
     repos.forEach(raw => {
       const parts = resolveRepoParts(raw);
       parts.forEach(p => {
+        const ico = renderRepoGlyph(p.label, p.url);
         if (mode === 'drawer') {
           if (p.url) {
-            out.push(`<a class="drw-repo-link" href="${p.url}" target="_blank" rel="noopener">${p.label} ↗</a>`);
+            out.push(`<a class="drw-repo-link" href="${p.url}" target="_blank" rel="noopener">${ico}<span>${p.label}</span><span class="ext-arr">↗</span></a>`);
           } else {
-            out.push(`<span class="drw-repo-plain">${p.label}</span>`);
+            out.push(`<span class="drw-repo-plain">${ico}<span>${p.label}</span></span>`);
           }
         } else {
           if (p.url) {
-            out.push(`<a class="repo-link" href="${p.url}" target="_blank" rel="noopener" data-repo-link="1">${p.label}</a>`);
+            out.push(`<a class="repo-link" href="${p.url}" target="_blank" rel="noopener" data-repo-link="1">${ico}<span>${p.label}</span></a>`);
           } else {
-            out.push(`<span class="repo-plain">${p.label}</span>`);
+            out.push(`<span class="repo-plain">${ico}<span>${p.label}</span></span>`);
           }
         }
       });
@@ -160,10 +170,84 @@
     return out.join('');
   }
 
+  // ================= 3-WAY INTERCONNECTION HELPERS =================
+  function getNodeLearningData(node) {
+    if (!GUIDE) return null;
+    const sector = GUIDE.roadmap.sectors.find(s => s.domainId === node.domainId);
+    if (!sector) return null;
+    const resMap = new Map();
+    const pushRes = (r, score) => {
+      if (!r || !r.url) return;
+      const prev = resMap.get(r.url);
+      if (!prev || score > prev.score) resMap.set(r.url, { title: r.title || r.name, url: r.url, score });
+    };
+    const hay = [node.title, node.sub, ...node.repos].join(' ').toLowerCase();
+    sector.tracks.forEach(tr => {
+      const directHit = (tr.nodeRefs || []).includes(node.fullKey);
+      tr.resources.forEach(r => {
+        const words = r.title.toLowerCase().split(/[\s·/（）()]+/).filter(w => w.length >= 3);
+        const kwHits = words.filter(w => hay.includes(w)).length;
+        pushRes(r, (directHit ? 5 : 1) + kwHits * 2);
+      });
+      tr.codeReading.forEach(c => {
+        const words = c.name.toLowerCase().split(/[\s·/（）()]+/).filter(w => w.length >= 3);
+        const kwHits = words.filter(w => hay.includes(w)).length;
+        if (directHit || kwHits > 0) pushRes({ title: c.name, url: c.url }, (directHit ? 4 : 1) + kwHits * 2);
+      });
+    });
+    const resources = [...resMap.values()].sort((a, b) => b.score - a.score).slice(0, 4);
+    return { sector, resources };
+  }
+
+  function getNodeCareersData(node) {
+    if (!GUIDE) return null;
+    const cr = GUIDE.careers;
+    const hay = [node.id, node.title, node.sub, ...node.repos, node.layerName].join(' ').toLowerCase();
+
+    const scoredRoles = cr.roleFamilies.map(rf => {
+      let score = 0;
+      if ((rf.nodeRefs || []).includes(node.fullKey)) score += 10;
+      if (rf.domainId === node.domainId) score += 4;
+      if (node.domainId === 'infra' && (hay.includes('vllm') || hay.includes('sglang') || hay.includes('kernel') || hay.includes('算子') || hay.includes('推理') || hay.includes('mindie') || hay.includes('triton') || hay.includes('kv'))) {
+        if (rf.id === 'inference-kernel') score += 6;
+      }
+      if (node.domainId === 'infra' && (hay.includes('k8s') || hay.includes('sre') || hay.includes('调度') || hay.includes('存储') || hay.includes('集群') || hay.includes('网关'))) {
+        if (rf.id === 'infra-sre') score += 6;
+      }
+      if (node.domainId === 'data' && rf.id === 'eval-data') score += 7;
+      return { rf, score };
+    }).filter(x => x.score > 0).sort((a, b) => b.score - a.score);
+
+    const roles = scoredRoles.slice(0, 2).map(x => x.rf);
+    const roleIdSet = new Set(roles.map(r => r.id));
+
+    const scoredCos = cr.companies.map(c => {
+      let score = 0;
+      if ((c.nodeRefs || []).includes(node.fullKey)) score += 12;
+      if ((c.roleIds || []).some(rid => roleIdSet.has(rid))) score += 4;
+      if (node.eco === 'hw') {
+        if (c.id === 'huawei') score += 14;
+        if (['deepseek', 'infinigence', 'alibaba', 'baai'].includes(c.id)) score += 5;
+      }
+      if (hay.includes('vllm') && ['vllm', 'alibaba', 'tencent', 'kimi', 'nvidia', 'anthropic'].includes(c.id)) score += 5;
+      if (hay.includes('sglang') && ['lmsys', 'nvidia', 'baseten', 'alibaba', 'zhipu'].includes(c.id)) score += 4;
+      if (hay.includes('verl') && ['bytedance', 'anyscale', 'deepseek'].includes(c.id)) score += 6;
+      if (hay.includes('slime') && ['zhipu', 'vllm'].includes(c.id)) score += 6;
+      if (hay.includes('mooncake') && ['kimi', 'deepseek'].includes(c.id)) score += 6;
+      if ((hay.includes('browser') || hay.includes('gui')) && ['browseruse', 'zhipu', 'anthropic', 'stepfun'].includes(c.id)) score += 6;
+      if ((hay.includes('sandbox') || hay.includes('沙箱') || hay.includes('e2b')) && ['e2b', 'modal', 'cursor', 'cognition', 'vercel'].includes(c.id)) score += 6;
+      if (hay.includes('deepseek') && c.id === 'deepseek') score += 10;
+      if (c.tier === 'tier1') score += 1;
+      return { c, score };
+    }).filter(x => x.score >= 4).sort((a, b) => b.score - a.score);
+
+    return { roles, companies: scoredCos.slice(0, 5).map(x => x.c) };
+  }
+
   function syncHash() {
     let target = `#${state.domainId}`;
-    if (state.mode === 'roadmap') target = '#roadmap';
-    else if (state.mode === 'careers') target = '#careers';
+    if (state.mode === 'roadmap') target = state.rmSector !== 'all' ? `#roadmap/${state.rmSector}` : '#roadmap';
+    else if (state.mode === 'careers') target = state.careerRole !== 'all' ? `#careers/${state.careerRole}` : '#careers';
     else if (state.selectedId) target = `#${state.domainId}/${state.selectedId}`;
     if (location.hash !== target) history.replaceState(null, '', target);
   }
@@ -171,14 +255,23 @@
   function parseHash() {
     const raw = (location.hash || '').replace(/^#/, '').trim();
     if (!raw || raw === 'workspace') return;
-    if (raw === 'roadmap') {
+    if (raw === 'roadmap' || raw.startsWith('roadmap/')) {
+      const sub = raw.split('/')[1];
       state.mode = 'roadmap';
+      state.rmSector = sub && DOMAIN_BY_ID[sub] ? sub : 'all';
       state.selectedId = null;
       state.drawerOpen = false;
       return;
     }
-    if (raw === 'careers') {
+    if (raw === 'careers' || raw.startsWith('careers/')) {
+      const sub = raw.split('/')[1];
       state.mode = 'careers';
+      const validRole = GUIDE && GUIDE.careers.roleFamilies.some(r => r.id === sub);
+      state.careerRole = validRole ? sub : 'all';
+      if (validRole) {
+        state.careerTier = 'all';
+        state.careerRegion = 'all';
+      }
       state.selectedId = null;
       state.drawerOpen = false;
       return;
@@ -198,16 +291,27 @@
     }
   }
 
+  function syncMobileTabbar() {
+    if (!mobileTabbarEl) return;
+    mobileTabbarEl.querySelectorAll('.mtab-btn').forEach(btn => {
+      const tab = btn.dataset.mtab;
+      const active = (tab === 'atlas' && state.mode === 'atlas')
+        || (tab === 'roadmap' && state.mode === 'roadmap')
+        || (tab === 'careers' && state.mode === 'careers');
+      btn.classList.toggle('active', active);
+    });
+  }
+
   // Hero metrics
   function renderHeroMetrics() {
     const linkedCount = `${Math.floor(linkedRepos.size / 10) * 10}+`;
-    if (heroSearchBtnEl) heroSearchBtnEl.textContent = `检索 ${linkedCount} 开源仓与岗位`;
-    const companyCount = GUIDE ? GUIDE.careers.companies.length : 19;
+    if (heroSearchBtnEl) heroSearchBtnEl.textContent = `检索 ${linkedCount} 开源仓`;
+    const companyCount = GUIDE ? GUIDE.careers.companies.length : 42;
     const items = [
-      { v: String(DOMAINS.length), l: '架构图谱板块' },
-      { v: String(ALL_NODES.length), l: '核心工程模块' },
-      { v: linkedCount, l: '可直达开源仓' },
-      { v: String(companyCount), l: '国内外一线官网岗' }
+      { v: String(DOMAINS.length), l: '架构板块' },
+      { v: String(ALL_NODES.length), l: '工程模块' },
+      { v: linkedCount, l: '开源仓库' },
+      { v: String(companyCount), l: '官方招聘机构' }
     ];
     heroMetricsEl.innerHTML = items.map(it => `
       <div class="metric-item">
@@ -226,7 +330,7 @@
       const link = document.createElement('button');
       link.type = 'button';
       link.className = 'nav-link' + (isAct ? ' active' : '');
-      link.textContent = SHORT_LABELS[d.id] || d.short;
+      link.innerHTML = `${uiIcon(d.id)}<span>${SHORT_LABELS[d.id] || d.short}</span>`;
       link.onclick = () => switchDomain(d.id, true);
       navSectorsEl.appendChild(link);
 
@@ -235,7 +339,7 @@
       card.className = 'sector-btn' + (isAct ? ' active' : '');
       card.innerHTML = `
         <span class="sec-meta"><span>${d.num}</span><span>${d.layersLabel}</span></span>
-        <span class="sec-name">${SHORT_LABELS[d.id] || d.short}</span>
+        <span class="sec-name">${uiIcon(d.id)}<span>${SHORT_LABELS[d.id] || d.short}</span></span>
       `;
       card.onclick = () => switchDomain(d.id, true);
       sectorStripEl.appendChild(card);
@@ -246,9 +350,10 @@
       divider.className = 'nav-divider';
       navSectorsEl.appendChild(divider);
 
+      const companyCount = GUIDE.careers.companies.length;
       const guideNavs = [
-        { mode: 'roadmap', label: '入行指南', num: '07', meta: '初学 → 进阶 → 精通 · 6 大板块 × 3 阶段', title: 'AI 全产业链入行与跃迁指南', sub: '一手名校课程、开源源码精读、简历级项目与跨界 90 天路线' },
-        { mode: 'careers', label: '一线岗位', num: '08', meta: '海外 10 家 × 国内 9 家 · 官方 JD 驱动', title: '国内外一线 AI 岗位全景图', sub: '7 大岗位族横评、RS vs RE 薪资与面试真相、官方 Careers 直达' }
+        { mode: 'roadmap', label: '入行指南', num: '07', tag: '6 板块 · 3 阶段' },
+        { mode: 'careers', label: '一线岗位', num: '08', tag: `${companyCount} 机构直链` }
       ];
 
       if (guideStripEl) guideStripEl.innerHTML = '';
@@ -257,7 +362,7 @@
         const navBtn = document.createElement('button');
         navBtn.type = 'button';
         navBtn.className = 'nav-link is-guide' + (isAct ? ' active' : '');
-        navBtn.textContent = g.label;
+        navBtn.innerHTML = `${uiIcon(g.mode)}<span>${g.label}</span>`;
         navBtn.onclick = () => switchMode(g.mode, true);
         navSectorsEl.appendChild(navBtn);
 
@@ -267,9 +372,10 @@
           stripBtn.className = 'guide-strip-btn' + (isAct ? ' active' : '');
           stripBtn.innerHTML = `
             <span class="gs-left">
-              <span class="gs-meta">${g.num} · ${g.meta}</span>
-              <span class="gs-title">${g.title}</span>
-              <span class="gs-sub">${g.sub}</span>
+              <span class="gs-num">${g.num}</span>
+              ${uiIcon(g.mode)}
+              <span class="gs-title">${g.label}</span>
+              <span class="gs-tag">${g.tag}</span>
             </span>
             <span class="gs-arrow">${isAct ? '●' : '→'}</span>
           `;
@@ -278,6 +384,7 @@
         }
       });
     }
+    syncMobileTabbar();
   }
 
   // Toolbar
@@ -288,7 +395,6 @@
       ecoSwitchEl.style.display = 'none';
       traceBarEl.innerHTML = '';
 
-      // Stage filters
       GUIDE.roadmap.stages.forEach(st => {
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -300,16 +406,15 @@
 
       const sep = document.createElement('span');
       sep.className = 'nav-divider';
-      sep.style.margin = '0 6px';
+      sep.style.margin = '0 4px';
       traceBarEl.appendChild(sep);
 
-      // Sector filters
-      [{ id: 'all', label: '全部 6 大板块' }, ...DOMAINS.map(d => ({ id: d.id, label: SHORT_LABELS[d.id] }))].forEach(sec => {
+      [{ id: 'all', label: '全部板块' }, ...DOMAINS.map(d => ({ id: d.id, label: SHORT_LABELS[d.id] }))].forEach(sec => {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'trace-btn' + (state.rmSector === sec.id ? ' active' : '');
         btn.textContent = sec.label;
-        btn.onclick = () => { state.rmSector = sec.id; renderWorkspace(false); };
+        btn.onclick = () => { state.rmSector = sec.id; syncHash(); renderWorkspace(false); };
         traceBarEl.appendChild(btn);
       });
       return;
@@ -321,10 +426,25 @@
       ecoSwitchEl.style.display = 'none';
       traceBarEl.innerHTML = '';
 
+      // Tier filters
+      GUIDE.careers.tiers.forEach(tier => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'trace-btn' + (state.careerTier === tier.id ? ' active' : '');
+        btn.textContent = tier.label;
+        btn.onclick = () => { state.careerTier = tier.id; renderWorkspace(false); };
+        traceBarEl.appendChild(btn);
+      });
+
+      const sep1 = document.createElement('span');
+      sep1.className = 'nav-divider';
+      sep1.style.margin = '0 4px';
+      traceBarEl.appendChild(sep1);
+
       [
-        { id: 'all', label: '全部 19 家一线' },
-        { id: 'overseas', label: '海外一线 10 家' },
-        { id: 'domestic', label: '国内一线 9 家' }
+        { id: 'all', label: '全部地区' },
+        { id: 'overseas', label: '海外' },
+        { id: 'domestic', label: '国内' }
       ].forEach(reg => {
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -334,17 +454,17 @@
         traceBarEl.appendChild(btn);
       });
 
-      const sep = document.createElement('span');
-      sep.className = 'nav-divider';
-      sep.style.margin = '0 6px';
-      traceBarEl.appendChild(sep);
+      const sep2 = document.createElement('span');
+      sep2.className = 'nav-divider';
+      sep2.style.margin = '0 4px';
+      traceBarEl.appendChild(sep2);
 
-      [{ id: 'all', label: '全部 7 大岗位族' }, ...GUIDE.careers.roleFamilies.map(r => ({ id: r.id, label: r.id === 'rs-vs-re' ? 'RS vs RE' : r.name.split('（')[0] }))].forEach(rf => {
+      [{ id: 'all', label: '全部岗位族' }, ...GUIDE.careers.roleFamilies.map(r => ({ id: r.id, label: r.id === 'rs-vs-re' ? 'RS vs RE' : r.name }))].forEach(rf => {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'trace-btn' + (state.careerRole === rf.id ? ' active' : '');
         btn.textContent = rf.label;
-        btn.onclick = () => { state.careerRole = rf.id; renderWorkspace(false); };
+        btn.onclick = () => { state.careerRole = rf.id; syncHash(); renderWorkspace(false); };
         traceBarEl.appendChild(btn);
       });
       return;
@@ -492,13 +612,12 @@
     worldWiresEl.setAttribute('height', String(worldH));
     worldWiresEl.setAttribute('viewBox', `0 0 ${worldW} ${worldH}`);
 
-    // Render left layer rails
+    // Render left layer rails (minimal: layer ID + layer name only)
     worldRailsEl.innerHTML = rails.map(r => `
       <div class="world-rail" style="left:${PAD_X}px;top:${r.y}px;width:${r.totalW}px;height:${NODE_H + 18}px;">
         <div style="width:${RAIL_W - 18}px;">
           <div class="world-rail-id">${r.id}</div>
           <div class="world-rail-name">${r.name}</div>
-          <div class="world-rail-desc">${r.desc}</div>
         </div>
       </div>
     `).join('');
@@ -891,48 +1010,83 @@
     requestAnimationFrame(() => fitToView(false));
   }
 
-  // Editorial Matrix View (with clickable GitHub/GitCode links)
+  // Responsive L7->L0 Layer Card Stream (Mobile default & Desktop spec view)
   function renderMatrix() {
     const d = getDomain();
     const activeLens = d.lenses.find(l => l.id === state.lensId) || d.lenses[0];
     const lensSet = activeLens.ids ? new Set(activeLens.ids) : null;
 
-    let rowsHtml = '';
-    d.layers.forEach(l => {
-      l.nodes.forEach(n => {
-        if (state.eco === 'nv' && n.eco === 'hw') return;
-        if (state.eco === 'hw' && n.eco === 'nv') return;
-        if (lensSet && !lensSet.has(n.id)) return;
-        rowsHtml += `
-          <tr data-id="${n.id}">
-            <td class="mx-layer">${l.id} · ${l.name}</td>
-            <td>
-              <div class="mx-title">${n.title}</div>
-              <div class="mx-sub">${n.sub}</div>
-            </td>
-            <td><div class="mx-repos">${renderRepoHtml(n.repos, 'node')}</div></td>
-          </tr>
-        `;
+    const groupsHtml = d.layers.map(l => {
+      const vis = l.nodes.filter(n => {
+        if (state.eco === 'nv' && n.eco === 'hw') return false;
+        if (state.eco === 'hw' && n.eco === 'nv') return false;
+        if (lensSet && !lensSet.has(n.id)) return false;
+        return true;
       });
-    });
+      if (!vis.length) return '';
+      const cardsHtml = vis.map(n => `
+        <article class="layer-card${state.selectedId === n.id ? ' is-selected' : ''}" data-id="${n.id}" data-eco="${n.eco || 'cn'}" data-cross="${n.cross ? 'true' : 'false'}">
+          <div class="lc-head">
+            <div class="lc-title">${n.title}</div>
+            <span class="node-dot" title="${n.tag || ''}"></span>
+          </div>
+          <p class="lc-sub">${n.sub}</p>
+          <div class="lc-repos">${renderRepoHtml(n.repos, 'node')}</div>
+        </article>
+      `).join('');
+      return `
+        <section class="layer-group">
+          <div class="layer-group-head">
+            <span class="layer-code">${l.id}</span>
+            <span class="layer-name">${l.name}</span>
+          </div>
+          <div class="layer-cards">${cardsHtml}</div>
+        </section>
+      `;
+    }).join('');
 
-    matrixShellEl.innerHTML = `
-      <table class="matrix-table">
-        <thead>
-          <tr>
-            <th style="width:200px;">层级</th>
-            <th>工程模块与定位</th>
-            <th style="width:360px;">开源仓库直链与技术栈</th>
-          </tr>
-        </thead>
-        <tbody>${rowsHtml}</tbody>
-      </table>
-    `;
+    matrixShellEl.innerHTML = `<div class="layer-stream">${groupsHtml}</div>`;
 
-    matrixShellEl.querySelectorAll('tbody tr').forEach(tr => {
-      tr.onclick = e => {
+    matrixShellEl.querySelectorAll('.layer-card').forEach(card => {
+      card.onclick = e => {
         if (e.target.closest('a[data-repo-link]')) return;
-        selectNode(tr.dataset.id, true);
+        selectNode(card.dataset.id, true);
+      };
+    });
+  }
+
+  function renderNodeChipsHtml(nodeRefs) {
+    if (!nodeRefs || !nodeRefs.length) return '';
+    return nodeRefs.map(ref => {
+      const n = NODE_BY_KEY[ref];
+      if (!n) return '';
+      return `<button type="button" class="tri-node-chip" data-jump-node="${n.fullKey}">${uiIcon('node')}<span>${n.layerId} · ${n.title}</span></button>`;
+    }).join('');
+  }
+
+  function bindTriJumpHandlers(rootEl) {
+    rootEl.querySelectorAll('[data-jump-domain]').forEach(btn => {
+      btn.onclick = () => switchDomain(btn.dataset.jumpDomain, true);
+    });
+    rootEl.querySelectorAll('[data-jump-node]').forEach(btn => {
+      btn.onclick = () => {
+        const [dId, nId] = btn.dataset.jumpNode.split('/');
+        jumpToNode(dId, nId, true);
+      };
+    });
+    rootEl.querySelectorAll('[data-jump-roadmap]').forEach(btn => {
+      btn.onclick = () => {
+        state.rmSector = btn.dataset.jumpRoadmap || 'all';
+        state.rmStage = 'all';
+        switchMode('roadmap', true);
+      };
+    });
+    rootEl.querySelectorAll('[data-jump-role]').forEach(btn => {
+      btn.onclick = () => {
+        state.careerRole = btn.dataset.jumpRole || 'all';
+        state.careerTier = 'all';
+        state.careerRegion = 'all';
+        switchMode('careers', true);
       };
     });
   }
@@ -956,44 +1110,56 @@
 
     const sectorsHtml = filteredSectors.map(sec => {
       const tracks = sec.tracks.filter(t => state.rmStage === 'all' || t.stage === state.rmStage);
-      const tracksHtml = tracks.map(t => `
+      const primaryRole = (sec.roleIds && sec.roleIds[0]) || 'all';
+      const tracksHtml = tracks.map(t => {
+        const nodeChips = renderNodeChipsHtml(t.nodeRefs);
+        return `
         <div class="rm-track" data-stage="${t.stage}">
           <div class="rm-stage-bar">
             <span class="rm-stage-tag">${t.stageLabel}</span>
             <span class="rm-horizon">${t.horizon}</span>
           </div>
           <p class="rm-goal">${t.goal}</p>
+          ${nodeChips ? `
           <div>
-            <div class="rm-subhead">一手课程 / 官方文档 / 核心论文</div>
+            <div class="rm-subhead">关联架构节点</div>
+            <div class="tri-chip-row">${nodeChips}</div>
+          </div>` : ''}
+          <div>
+            <div class="rm-subhead">一手课程 / 官方文档</div>
             <ul class="rm-list">
               ${t.resources.map(r => `<li><a class="rm-link" href="${r.url}" target="_blank" rel="noopener">${r.title} ↗</a></li>`).join('')}
             </ul>
           </div>
           <div>
-            <div class="rm-subhead">高星源码精读清单</div>
+            <div class="rm-subhead">源码精读</div>
             <ul class="rm-list">
               ${t.codeReading.map(c => `<li><a class="rm-link" href="${c.url}" target="_blank" rel="noopener">${c.name} ↗</a></li>`).join('')}
             </ul>
           </div>
           <div>
-            <div class="rm-subhead">简历级实战里程碑</div>
+            <div class="rm-subhead">实战里程碑</div>
             <p class="rm-milestone">${t.milestone}</p>
           </div>
           <div>
-            <div class="rm-subhead">新人高频避坑</div>
+            <div class="rm-subhead">避坑要点</div>
             <div class="rm-pitfall">${t.pitfall}</div>
           </div>
         </div>
-      `).join('');
+      `;
+      }).join('');
 
       return `
         <section class="rm-sector" data-rm-sector="${sec.domainId}">
           <div class="rm-sector-head">
             <div>
-              <h3 class="rm-sector-title"><span class="rm-sector-num">${sec.num}</span><span>${sec.name}</span></h3>
+              <h3 class="rm-sector-title"><span class="rm-sector-num">${sec.num}</span>${uiIcon(sec.domainId)}<span>${sec.name}</span></h3>
               <p class="rm-sector-tagline">${sec.tagline}</p>
             </div>
-            <button type="button" class="rm-jump-arch" data-jump-domain="${sec.domainId}">查看对应 2D 架构图 →</button>
+            <div class="rm-head-actions">
+              <button type="button" class="rm-jump-arch" data-jump-domain="${sec.domainId}">架构图 →</button>
+              <button type="button" class="rm-jump-arch is-career" data-jump-role="${primaryRole}">热招岗位 →</button>
+            </div>
           </div>
           <div class="rm-tracks${tracks.length === 1 ? ' single-col' : ''}">${tracksHtml}</div>
         </section>
@@ -1003,78 +1169,135 @@
     const transHtml = rm.transitions.map(tr => `
       <div class="transition-cell">
         <div class="tr-route">${tr.from}<span class="tr-arrow">→</span>${tr.to}</div>
-        <p class="tr-text"><span class="tr-label">天然杠杆：</span>${tr.advantage}</p>
+        <p class="tr-text"><span class="tr-label">优势：</span>${tr.advantage}</p>
         <p class="tr-text"><span class="tr-label">90 天切入：</span>${tr.plan}</p>
       </div>
     `).join('');
 
     roadmapShellEl.innerHTML = `
-      <p class="guide-intro">${rm.subtitle}</p>
-
       <section class="guide-block">
         <div class="guide-block-head">
-          <h3 class="guide-block-title">一线从业者与 Lab 负责人共识锚点</h3>
-          <span class="guide-block-meta">6 组已核验 X 一手原帖</span>
-        </div>
-        <div class="signals-grid">${signalsHtml}</div>
-      </section>
-
-      <section class="guide-block">
-        <div class="guide-block-head">
-          <h3 class="guide-block-title">6 大产业链板块 × 三阶段跃迁路线图</h3>
-          <span class="guide-block-meta">当前显示 ${filteredSectors.length} 个板块</span>
+          <h3 class="guide-block-title">6 大板块 × 三阶段跃迁路线</h3>
         </div>
         ${sectorsHtml}
       </section>
 
       <section class="guide-block">
         <div class="guide-block-head">
-          <h3 class="guide-block-title">4 类工程师跨界转型 90 天速查路线</h3>
-          <span class="guide-block-meta">云原生 / 后端 / 传统算法 / 在校生</span>
+          <h3 class="guide-block-title">跨界转型 90 天路线</h3>
         </div>
         <div class="transition-grid">${transHtml}</div>
       </section>
+
+      <section class="guide-block">
+        <div class="guide-block-head">
+          <h3 class="guide-block-title">一线共识锚点</h3>
+        </div>
+        <div class="signals-grid">${signalsHtml}</div>
+      </section>
     `;
 
-    roadmapShellEl.querySelectorAll('[data-jump-domain]').forEach(btn => {
-      btn.onclick = () => switchDomain(btn.dataset.jumpDomain, true);
-    });
+    bindTriJumpHandlers(roadmapShellEl);
   }
 
-  // ================= RENDER CAREERS VIEW =================
+  // ================= RENDER CAREERS VIEW (COMPANIES FIRST SCREEN!) =================
   function renderCareers() {
     if (!GUIDE || !careersShellEl) return;
     const cr = GUIDE.careers;
-    const filteredRoles = cr.roleFamilies.filter(r => state.careerRole === 'all' || r.id === state.careerRole);
-    const filteredCompanies = cr.companies.filter(c => state.careerRegion === 'all' || c.region === state.careerRegion);
+    const COMPANY_BY_ID = {};
+    cr.companies.forEach(c => { COMPANY_BY_ID[c.id] = c; });
 
-    const rolesHtml = filteredRoles.map(r => `
-      <article class="role-row" data-role-id="${r.id}">
-        <div class="role-left">
-          <h3 class="role-name">${r.name}</h3>
-          <div class="role-stack-list">${r.stack.map(s => `<span class="role-stack-chip">${s}</span>`).join('')}</div>
-          <button type="button" class="rm-jump-arch" style="align-self:flex-start;" data-jump-domain="${r.domainId}">看对应架构板块 →</button>
-        </div>
-        <div class="role-right">
-          <div class="role-field">
-            <h4>核心职责边界</h4>
-            <p>${r.scope}</p>
+    const tierLabel = { tier1: '前沿一线', tier2: '独角兽/创业', tier3: '开源/研究' };
+
+    const filteredRoles = cr.roleFamilies.filter(r => state.careerRole === 'all' || r.id === state.careerRole);
+    const filteredCompanies = cr.companies.filter(c => {
+      if (state.careerTier !== 'all' && c.tier !== state.careerTier) return false;
+      if (state.careerRegion !== 'all' && c.region !== state.careerRegion) return false;
+      if (state.careerRole !== 'all' && !(c.roleIds || []).includes(state.careerRole)) return false;
+      return true;
+    });
+
+    const companiesHtml = filteredCompanies.length ? filteredCompanies.map(c => {
+      const nodeChips = renderNodeChipsHtml((c.nodeRefs || []).slice(0, 3));
+      const primaryDomain = (c.nodeRefs && c.nodeRefs[0]) ? c.nodeRefs[0].split('/')[0] : 'infra';
+      const tracksHtml = (c.tracks || []).map(t => `
+        <a class="company-track" href="${t.url}" target="_blank" rel="noopener">
+          <span>${t.label}</span><span class="ext-arr">↗</span>
+        </a>
+      `).join('');
+      return `
+        <article class="company-cell" data-region="${c.region}" data-tier="${c.tier}" data-company-name="${c.name}">
+          <div class="company-top">
+            <div class="company-id-wrap">
+              ${renderBrandMark(c.id)}
+              <div class="company-id-text">
+                <div class="company-name-row">
+                  <h3 class="company-name">${c.name}</h3>
+                  <span class="company-badge">${c.region === 'overseas' ? '海外' : '国内'}</span>
+                  <span class="company-tier-pill" data-tier="${c.tier}">${tierLabel[c.tier] || ''}</span>
+                </div>
+                <span class="company-hq">${c.hq}</span>
+              </div>
+            </div>
+            <a class="company-portal" href="${c.careersUrl}" target="_blank" rel="noopener">官方招聘 ↗</a>
           </div>
-          <div class="role-field is-bar">
-            <h4>一手面试与筛选标准</h4>
-            <p>${r.interviewBar}</p>
+          <div class="company-tracks">${tracksHtml}</div>
+          <p class="company-line"><strong>技术栈：</strong>${c.stack}</p>
+          <p class="company-line"><strong>信号：</strong>${c.signal}</p>
+          <div class="company-tri-foot">
+            <div class="tri-chip-row">${nodeChips}</div>
+            <button type="button" class="tri-rm-link" data-jump-roadmap="${primaryDomain}">入行路线 →</button>
           </div>
-          <div class="role-field">
-            <h4>海外 vs 国内招聘差异</h4>
-            <p>${r.diff}</p>
+        </article>
+      `;
+    }).join('') : `<div class="empty-filter-box">当前筛选组合下暂无匹配机构，请切换梯队、地区或岗位族。</div>`;
+
+    const rolesHtml = filteredRoles.map(r => {
+      const hireChips = (r.companyIds || []).map(cid => {
+        const co = COMPANY_BY_ID[cid];
+        if (!co) return '';
+        return `<a class="role-hire-chip" href="${co.careersUrl}" target="_blank" rel="noopener">${renderBrandMark(co.id, 'is-xs')}<span>${co.name.split('（')[0]}</span><span class="ext-arr">↗</span></a>`;
+      }).join('');
+      const nodeChips = renderNodeChipsHtml(r.nodeRefs);
+      return `
+        <article class="role-row" data-role-id="${r.id}">
+          <div class="role-left">
+            <h3 class="role-name">${r.name}</h3>
+            <div class="role-stack-list">${r.stack.map(s => `<span class="role-stack-chip">${s}</span>`).join('')}</div>
+            <div class="role-sub-block">
+              <div class="role-sub-label">热招直投</div>
+              <div class="role-hire-row">${hireChips}</div>
+            </div>
+            <div class="role-sub-block">
+              <div class="role-sub-label">关联架构节点</div>
+              <div class="tri-chip-row">${nodeChips}</div>
+            </div>
+            <div class="role-left-actions">
+              <button type="button" class="rm-jump-arch" data-jump-domain="${r.domainId}">架构板块 →</button>
+              <button type="button" class="rm-jump-arch" data-jump-roadmap="${r.domainId}">入行路线 →</button>
+            </div>
           </div>
-          <div class="role-field">
-            <h4>最佳跨岗切入路径</h4>
-            <p>${r.transition}</p>
+          <div class="role-right">
+            <div class="role-field">
+              <h4>核心职责</h4>
+              <p>${r.scope}</p>
+            </div>
+            <div class="role-field is-bar">
+              <h4>筛选标准</h4>
+              <p>${r.interviewBar}</p>
+            </div>
+            <div class="role-field">
+              <h4>海外 vs 国内</h4>
+              <p>${r.diff}</p>
+            </div>
+            <div class="role-field">
+              <h4>跨岗切入</h4>
+              <p>${r.transition}</p>
+            </div>
           </div>
-        </div>
-      </article>
-    `).join('');
+        </article>
+      `;
+    }).join('');
 
     const rsReHtml = cr.rsReComparison.map(row => `
       <tr>
@@ -1084,54 +1307,39 @@
       </tr>
     `).join('');
 
-    const companiesHtml = filteredCompanies.map(c => `
-      <article class="company-cell" data-region="${c.region}" data-company-name="${c.name}">
-        <div class="company-top">
-          <div>
-            <div class="company-name-row">
-              <h3 class="company-name">${c.name}</h3>
-              <span class="company-badge">${c.region === 'overseas' ? '海外一线' : '国内一线'}</span>
-            </div>
-            <span class="company-hq">${c.hq}</span>
-          </div>
-          <a class="company-portal" href="${c.careersUrl}" target="_blank" rel="noopener">官方 Careers ↗</a>
-        </div>
-        <div class="company-tracks">${c.tracks.map(t => `<span class="company-track">${t}</span>`).join('')}</div>
-        <p class="company-line"><strong>标志性技术栈：</strong>${c.stack}</p>
-        <p class="company-line"><strong>一手招聘信号：</strong>${c.signal}</p>
-      </article>
-    `).join('');
-
     const sourcesHtml = cr.sourcesLedger.map(s => `
       <a class="source-item" href="${s.url}" target="_blank" rel="noopener">
         <span>${s.label}</span>
-        <span>打开 ↗</span>
+        <span>↗</span>
       </a>
     `).join('');
 
     careersShellEl.innerHTML = `
-      <p class="guide-intro">${cr.subtitle}</p>
+      <section class="guide-block">
+        <div class="guide-block-head">
+          <h3 class="guide-block-title">官方招聘与直投岗位</h3>
+        </div>
+        <div class="company-grid">${companiesHtml}</div>
+      </section>
 
       <section class="guide-block">
         <div class="guide-block-head">
-          <h3 class="guide-block-title">7 大核心岗位族横向对照</h3>
-          <span class="guide-block-meta">当前显示 ${filteredRoles.length} 个岗位族</span>
+          <h3 class="guide-block-title">7 大核心岗位族</h3>
         </div>
         <div class="role-list">${rolesHtml}</div>
       </section>
 
       <section class="guide-block">
         <div class="guide-block-head">
-          <h3 class="guide-block-title">Research Scientist（RS）vs Research Engineer（RE）边界与公开基准</h3>
-          <span class="guide-block-meta">基于 GDM / Anthropic / OpenAI 一手公开信息</span>
+          <h3 class="guide-block-title">RS vs RE 核心对比</h3>
         </div>
         <div class="editorial-table-wrap">
           <table class="editorial-table">
             <thead>
               <tr>
-                <th style="width:190px;">对比维度</th>
-                <th>Research Scientist（RS）</th>
-                <th>Research Engineer（RE）</th>
+                <th style="width:160px;">维度</th>
+                <th>Research Scientist (RS)</th>
+                <th>Research Engineer (RE)</th>
               </tr>
             </thead>
             <tbody>${rsReHtml}</tbody>
@@ -1141,24 +1349,13 @@
 
       <section class="guide-block">
         <div class="guide-block-head">
-          <h3 class="guide-block-title">国内外一线 AI 机构官方招聘档案</h3>
-          <span class="guide-block-meta">当前显示 ${filteredCompanies.length} 家（均附真实官网入口）</span>
-        </div>
-        <div class="company-grid">${companiesHtml}</div>
-      </section>
-
-      <section class="guide-block">
-        <div class="guide-block-head">
-          <h3 class="guide-block-title">一手权威信源索引（零二手内容农场）</h3>
-          <span class="guide-block-meta">${cr.sourcesLedger.length} 条可点击核验出处</span>
+          <h3 class="guide-block-title">一手参考索引</h3>
         </div>
         <div class="sources-grid">${sourcesHtml}</div>
       </section>
     `;
 
-    careersShellEl.querySelectorAll('[data-jump-domain]').forEach(btn => {
-      btn.onclick = () => switchDomain(btn.dataset.jumpDomain, true);
-    });
+    bindTriJumpHandlers(careersShellEl);
   }
 
   function renderWorkspace(autoFit) {
@@ -1211,13 +1408,44 @@
     if (!node) return;
 
     const relLinks = (node.links || []).map(ref => resolveLink(d.id, ref)).filter(Boolean);
+    const learnData = getNodeLearningData(node);
+    const careerData = getNodeCareersData(node);
+
+    const learnHtml = learnData ? `
+      <div class="drw-section drw-tri-box">
+        <div class="drw-head-row">
+          <h4 class="drw-heading">${uiIcon('book')}<span>关联学习资料</span></h4>
+          <button type="button" class="drw-inline-jump" data-jump-roadmap="${node.domainId}">打开入行路线 →</button>
+        </div>
+        <ul class="drw-learn-list">
+          ${learnData.resources.map(r => `<li><a href="${r.url}" target="_blank" rel="noopener">${r.title} ↗</a></li>`).join('')}
+        </ul>
+      </div>
+    ` : '';
+
+    const careerHtml = careerData && (careerData.roles.length || careerData.companies.length) ? `
+      <div class="drw-section drw-tri-box">
+        <div class="drw-head-row">
+          <h4 class="drw-heading">${uiIcon('careers')}<span>关联岗位与官方直投</span></h4>
+        </div>
+        ${careerData.roles.length ? `
+        <div class="drw-role-chips">
+          ${careerData.roles.map(r => `<button type="button" class="drw-role-pill" data-jump-role="${r.id}">${r.name} →</button>`).join('')}
+        </div>` : ''}
+        ${careerData.companies.length ? `
+        <div class="drw-hire-chips">
+          ${careerData.companies.map(c => `<a class="role-hire-chip" href="${c.careersUrl}" target="_blank" rel="noopener">${renderBrandMark(c.id, 'is-xs')}<span>${c.name.split('（')[0]}</span><span class="ext-arr">↗</span></a>`).join('')}
+        </div>` : ''}
+      </div>
+    ` : '';
 
     detailDrawerEl.innerHTML = `
+      <div class="drw-grab" aria-hidden="true"><span></span></div>
       <div class="drw-top">
         <span class="drw-coord">${node.domainNum} ${SHORT_LABELS[node.domainId]} · ${node.layerId} ${node.layerName}</span>
         <div class="drw-btns">
           <button type="button" class="drw-action" id="copyUrlBtn">复制链接</button>
-          <button type="button" class="drw-action" id="closeDrawerBtn">关闭</button>
+          <button type="button" class="drw-action is-close" id="closeDrawerBtn">关闭</button>
         </div>
       </div>
 
@@ -1232,10 +1460,13 @@
       </div>
 
       <div class="drw-section">
-        <h4 class="drw-heading">开源仓库直链与生态对照</h4>
+        <h4 class="drw-heading">开源仓库直链</h4>
         <p class="drw-text">${node.detail.pair}</p>
         <div class="drw-repos">${renderRepoHtml(node.repos, 'drawer')}</div>
       </div>
+
+      ${learnHtml}
+      ${careerHtml}
 
       <div class="drw-section">
         <h4 class="drw-heading">关键工程指标</h4>
@@ -1253,6 +1484,8 @@
         <div class="drw-jumps" id="drwJumps"></div>
       </div>` : ''}
     `;
+
+    bindTriJumpHandlers(detailDrawerEl);
 
     document.getElementById('copyUrlBtn').onclick = function () {
       const url = `${location.origin}${location.pathname}#${node.fullKey}`;
@@ -1338,7 +1571,7 @@
     }
   }
 
-  function jumpToNode(domainId, nodeId) {
+  function jumpToNode(domainId, nodeId, scrollToWs) {
     const changed = state.mode !== 'atlas' || state.domainId !== domainId;
     state.mode = 'atlas';
     state.domainId = domainId;
@@ -1349,6 +1582,9 @@
     renderSectorNavs();
     renderWorkspace(changed);
     renderDrawer();
+    if (scrollToWs) {
+      document.getElementById('workspace').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
     requestAnimationFrame(() => {
       if (state.view === 'canvas') centerOnNode(nodeId);
     });
@@ -1440,13 +1676,15 @@
     });
 
     GUIDE.careers.companies.forEach(co => {
+      const trackLabels = (co.tracks || []).map(t => (typeof t === 'string' ? t : t.label));
       SEARCH_ITEMS.push({
         kind: 'company',
-        title: `${co.name}（${co.hq}）`,
-        sub: `${co.tracks.slice(0, 3).join(' · ')}`,
-        meta: co.region === 'overseas' ? '海外一线' : '国内一线',
-        searchBlob: [co.name, co.hq, co.stack, co.signal, ...co.tracks].join(' ').toLowerCase(),
+        title: `${co.name} · ${co.hq}`,
+        sub: trackLabels.slice(0, 3).join(' · '),
+        meta: co.region === 'overseas' ? '海外招聘' : '国内招聘',
+        searchBlob: [co.name, co.hq, co.stack, co.signal, ...trackLabels].join(' ').toLowerCase(),
         action: () => {
+          state.careerTier = co.tier || 'all';
           state.careerRegion = co.region;
           state.careerRole = 'all';
           switchMode('careers', true);
@@ -1503,6 +1741,29 @@
     e.preventDefault();
     switchDomain(state.domainId, true);
   };
+  if (canvasHelpBtnEl && canvasHelpWrapEl) {
+    canvasHelpBtnEl.onclick = e => {
+      e.stopPropagation();
+      const open = canvasHelpWrapEl.classList.toggle('open');
+      canvasHelpBtnEl.setAttribute('aria-expanded', String(open));
+    };
+    document.addEventListener('click', e => {
+      if (canvasHelpWrapEl.classList.contains('open') && !canvasHelpWrapEl.contains(e.target)) {
+        canvasHelpWrapEl.classList.remove('open');
+        canvasHelpBtnEl.setAttribute('aria-expanded', 'false');
+      }
+    });
+  }
+  if (mobileTabbarEl) {
+    mobileTabbarEl.querySelectorAll('.mtab-btn').forEach(btn => {
+      btn.onclick = () => {
+        const tab = btn.dataset.mtab;
+        if (tab === 'search') { openCmd(); return; }
+        if (tab === 'atlas') { switchDomain(state.domainId, true); return; }
+        if (tab === 'roadmap' || tab === 'careers') { switchMode(tab, true); }
+      };
+    });
+  }
   cmdScrimEl.onclick = e => { if (e.target === cmdScrimEl) closeCmd(); };
   cmdInputEl.oninput = e => filterCmd(e.target.value);
 
