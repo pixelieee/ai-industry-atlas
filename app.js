@@ -110,11 +110,13 @@
 
   // Render static hero telemetry metrics
   function renderHeroMetrics() {
+    const repoCountLabel = `${Math.floor(uniqueRepos.size / 10) * 10}+`;
+    if (heroSearchBtnEl) heroSearchBtnEl.textContent = `检索 ${repoCountLabel} 开源项目`;
     const items = [
       { v: String(DOMAINS.length), l: '独立板块' },
       { v: String(totalLayers), l: '架构层级' },
       { v: String(ALL_NODES.length), l: '核心模块' },
-      { v: `${Math.floor(uniqueRepos.size / 10) * 10}+`, l: '开源项目' }
+      { v: repoCountLabel, l: '开源项目' }
     ];
     heroMetricsEl.innerHTML = items.map(it => `
       <div class="metric-item">
@@ -749,4 +751,11 @@
   renderSectorNavs();
   renderWorkspace();
   renderDrawer();
+  if (state.selectedId) {
+    requestAnimationFrame(() => {
+      const targetEl = blueprintGridEl.querySelector(`.arch-node[data-id="${state.selectedId}"]`);
+      if (targetEl) targetEl.scrollIntoView({ behavior: 'instant', block: 'center' });
+      requestAnimationFrame(drawWires);
+    });
+  }
 })();
