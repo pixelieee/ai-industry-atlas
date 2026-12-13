@@ -1,21 +1,27 @@
-// AI.ATLAS v3 — Interactive SVG Topology & Architecture Explorer Engine
+// AI.ATLAS v4 — Infinite 2D Interactive Architecture Canvas (Pan / Zoom / Drag / Minimap / Export SVG & PNG / Verified Repo Links)
 (function () {
   const DATA = window.ATLAS_DATA;
+  const GUIDE = window.ATLAS_GUIDE_DATA || null;
   const DOMAINS = DATA.domains;
+  const resolveRepoParts = window.resolveAtlasRepoParts || (t => [{ label: t, url: null }]);
 
-  // Global index across all 6 sectors
+  // Global index & live stats
   const ALL_NODES = [];
   const NODE_BY_KEY = {};
   const DOMAIN_BY_ID = {};
   let totalLayers = 0;
   const uniqueRepos = new Set();
+  const linkedRepos = new Set();
 
   DOMAINS.forEach(d => {
     DOMAIN_BY_ID[d.id] = d;
     totalLayers += d.layers.length;
     d.layers.forEach(l => {
       l.nodes.forEach(n => {
-        n.repos.forEach(r => uniqueRepos.add(r));
+        n.repos.forEach(r => {
+          uniqueRepos.add(r);
+          resolveRepoParts(r).forEach(p => { if (p.url) linkedRepos.add(p.url); });
+        });
         const entry = {
           ...n,
           domainId: d.id,
@@ -33,43 +39,6 @@
     });
   });
 
-  // State
-  const state = {
-    domainId: 'infra',
-    lensId: 'all',
-    eco: 'both',
-    view: 'topology',
-    selectedId: null,
-    hoveredId: null,
-    drawerOpen: false,
-    cmdOpen: false,
-    cmdIndex: 0,
-    cmdMatches: []
-  };
-
-  // DOM references
-  const topNavEl = document.getElementById('topNav');
-  const navSectorsEl = document.getElementById('navSectors');
-  const heroMetricsEl = document.getElementById('heroMetrics');
-  const sectorStripEl = document.getElementById('sectorStrip');
-  const wsTitleEl = document.getElementById('wsTitle');
-  const viewSwitchEl = document.getElementById('viewSwitch');
-  const ecoSwitchEl = document.getElementById('ecoSwitch');
-  const traceBarEl = document.getElementById('traceBar');
-  const stageShellEl = document.getElementById('stageShell');
-  const wireLayerEl = document.getElementById('wireLayer');
-  const blueprintGridEl = document.getElementById('blueprintGrid');
-  const matrixShellEl = document.getElementById('matrixShell');
-  const detailDrawerEl = document.getElementById('detailDrawer');
-  const drawerScrimEl = document.getElementById('drawerScrim');
-  const themeBtnEl = document.getElementById('themeBtn');
-  const cmdTriggerEl = document.getElementById('cmdTrigger');
-  const heroSearchBtnEl = document.getElementById('heroSearchBtn');
-  const cmdScrimEl = document.getElementById('cmdScrim');
-  const cmdInputEl = document.getElementById('cmdInput');
-  const cmdListEl = document.getElementById('cmdList');
-  const heroVisualEl = document.getElementById('heroVisual');
-
   const SHORT_LABELS = {
     infra: 'AI Infra',
     data: '数据工程',
@@ -79,6 +48,80 @@
     harness: 'Agent Harness'
   };
 
+  // Layout geometry constants for the 2D Infinite Canvas
+  const RAIL_W = 196;
+  const PAD_X = 36;
+  const PAD_Y = 58;
+  const NODE_W = 318;
+  const NODE_H = 154;
+  const GAP_X = 28;
+  const GAP_Y = 56; // Generous space for smooth cubic-Bezier wires
+
+  // State
+  const state = {
+    mode: 'atlas', // 'atlas' | 'roadmap' | 'careers'
+    domainId: 'infra',
+    lensId: 'all',
+    eco: 'both',
+    view: 'canvas',
+    // Guide filter states
+    rmSector: 'all',
+    rmStage: 'all',
+    careerRegion: 'all',
+    careerRole: 'all',
+    selectedId: null,
+    hoveredId: null,
+    drawerOpen: false,
+    cmdOpen: false,
+    cmdIndex: 0,
+    cmdMatches: [],
+    // 2D camera state
+    tx: 24,
+    ty: 20,
+    zoom: 0.85,
+    worldW: 1320,
+    worldH: 1400,
+    // Custom dragged node positions per domain: { [domainId]: { [nodeId]: {x, y} } }
+    customPos: {},
+    nodeRects: {} // current { [nodeId]: {x, y, w, h} }
+  };
+
+  // DOM refs
+  const navSectorsEl = document.getElementById('navSectors');
+  const heroMetricsEl = document.getElementById('heroMetrics');
+  const heroSearchBtnEl = document.getElementById('heroSearchBtn');
+  const heroRoadmapBtnEl = document.getElementById('heroRoadmapBtn');
+  const heroCareersBtnEl = document.getElementById('heroCareersBtn');
+  const heroCanvasCtaEl = document.getElementById('heroCanvasCta');
+  const sectorStripEl = document.getElementById('sectorStrip');
+  const guideStripEl = document.getElementById('guideStrip');
+  const wsTitleEl = document.getElementById('wsTitle');
+  const viewSwitchEl = document.getElementById('viewSwitch');
+  const ecoSwitchEl = document.getElementById('ecoSwitch');
+  const traceBarEl = document.getElementById('traceBar');
+
+  const canvasFrameEl = document.getElementById('canvasFrame');
+  const canvasViewportEl = document.getElementById('canvasViewport');
+  const canvasWorldEl = document.getElementById('canvasWorld');
+  const worldWiresEl = document.getElementById('worldWires');
+  const worldRailsEl = document.getElementById('worldRails');
+  const worldNodesEl = document.getElementById('worldNodes');
+  const zoomValEl = document.getElementById('zoomVal');
+  const minimapSvgEl = document.getElementById('minimapSvg');
+
+  const matrixShellEl = document.getElementById('matrixShell');
+  const roadmapShellEl = document.getElementById('roadmapShell');
+  const careersShellEl = document.getElementById('careersShell');
+  const detailDrawerEl = document.getElementById('detailDrawer');
+  const drawerScrimEl = document.getElementById('drawerScrim');
+  const themeBtnEl = document.getElementById('themeBtn');
+  const themeLabelEl = document.getElementById('themeLabel');
+  const cmdTriggerEl = document.getElementById('cmdTrigger');
+  const cmdScrimEl = document.getElementById('cmdScrim');
+  const cmdInputEl = document.getElementById('cmdInput');
+  const cmdListEl = document.getElementById('cmdList');
+  const toastEl = document.getElementById('toast');
+
   function getDomain() { return DOMAIN_BY_ID[state.domainId] || DOMAINS[0]; }
 
   function resolveLink(currentDomainId, ref) {
@@ -86,16 +129,63 @@
     return NODE_BY_KEY[`${currentDomainId}/${ref}`] || null;
   }
 
+  let toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+  }
+
+  function renderRepoHtml(repos, mode) {
+    const out = [];
+    repos.forEach(raw => {
+      const parts = resolveRepoParts(raw);
+      parts.forEach(p => {
+        if (mode === 'drawer') {
+          if (p.url) {
+            out.push(`<a class="drw-repo-link" href="${p.url}" target="_blank" rel="noopener">${p.label} ↗</a>`);
+          } else {
+            out.push(`<span class="drw-repo-plain">${p.label}</span>`);
+          }
+        } else {
+          if (p.url) {
+            out.push(`<a class="repo-link" href="${p.url}" target="_blank" rel="noopener" data-repo-link="1">${p.label}</a>`);
+          } else {
+            out.push(`<span class="repo-plain">${p.label}</span>`);
+          }
+        }
+      });
+    });
+    return out.join('');
+  }
+
   function syncHash() {
-    const target = state.selectedId ? `#${state.domainId}/${state.selectedId}` : `#${state.domainId}`;
+    let target = `#${state.domainId}`;
+    if (state.mode === 'roadmap') target = '#roadmap';
+    else if (state.mode === 'careers') target = '#careers';
+    else if (state.selectedId) target = `#${state.domainId}/${state.selectedId}`;
     if (location.hash !== target) history.replaceState(null, '', target);
   }
 
   function parseHash() {
     const raw = (location.hash || '').replace(/^#/, '').trim();
     if (!raw || raw === 'workspace') return;
+    if (raw === 'roadmap') {
+      state.mode = 'roadmap';
+      state.selectedId = null;
+      state.drawerOpen = false;
+      return;
+    }
+    if (raw === 'careers') {
+      state.mode = 'careers';
+      state.selectedId = null;
+      state.drawerOpen = false;
+      return;
+    }
     const [dId, nId] = raw.split('/');
     if (DOMAIN_BY_ID[dId]) {
+      state.mode = 'atlas';
       state.domainId = dId;
       state.lensId = 'all';
       if (nId && NODE_BY_KEY[`${dId}/${nId}`]) {
@@ -108,15 +198,16 @@
     }
   }
 
-  // Render static hero telemetry metrics
+  // Hero metrics
   function renderHeroMetrics() {
-    const repoCountLabel = `${Math.floor(uniqueRepos.size / 10) * 10}+`;
-    if (heroSearchBtnEl) heroSearchBtnEl.textContent = `检索 ${repoCountLabel} 开源项目`;
+    const linkedCount = `${Math.floor(linkedRepos.size / 10) * 10}+`;
+    if (heroSearchBtnEl) heroSearchBtnEl.textContent = `检索 ${linkedCount} 开源仓与岗位`;
+    const companyCount = GUIDE ? GUIDE.careers.companies.length : 19;
     const items = [
-      { v: String(DOMAINS.length), l: '独立板块' },
-      { v: String(totalLayers), l: '架构层级' },
-      { v: String(ALL_NODES.length), l: '核心模块' },
-      { v: repoCountLabel, l: '开源项目' }
+      { v: String(DOMAINS.length), l: '架构图谱板块' },
+      { v: String(ALL_NODES.length), l: '核心工程模块' },
+      { v: linkedCount, l: '可直达开源仓' },
+      { v: String(companyCount), l: '国内外一线官网岗' }
     ];
     heroMetricsEl.innerHTML = items.map(it => `
       <div class="metric-item">
@@ -126,22 +217,22 @@
     `).join('');
   }
 
-  // Render top nav sector links + hero 6-sector strip
+  // Nav, 6-sector strip & 2-guide strip
   function renderSectorNavs() {
     navSectorsEl.innerHTML = '';
     sectorStripEl.innerHTML = '';
-
     DOMAINS.forEach(d => {
+      const isAct = state.mode === 'atlas' && d.id === state.domainId;
       const link = document.createElement('button');
       link.type = 'button';
-      link.className = 'nav-link' + (d.id === state.domainId ? ' active' : '');
+      link.className = 'nav-link' + (isAct ? ' active' : '');
       link.textContent = SHORT_LABELS[d.id] || d.short;
       link.onclick = () => switchDomain(d.id, true);
       navSectorsEl.appendChild(link);
 
       const card = document.createElement('button');
       card.type = 'button';
-      card.className = 'sector-btn' + (d.id === state.domainId ? ' active' : '');
+      card.className = 'sector-btn' + (isAct ? ' active' : '');
       card.innerHTML = `
         <span class="sec-meta"><span>${d.num}</span><span>${d.layersLabel}</span></span>
         <span class="sec-name">${SHORT_LABELS[d.id] || d.short}</span>
@@ -149,12 +240,119 @@
       card.onclick = () => switchDomain(d.id, true);
       sectorStripEl.appendChild(card);
     });
+
+    if (GUIDE) {
+      const divider = document.createElement('span');
+      divider.className = 'nav-divider';
+      navSectorsEl.appendChild(divider);
+
+      const guideNavs = [
+        { mode: 'roadmap', label: '入行指南', num: '07', meta: '初学 → 进阶 → 精通 · 6 大板块 × 3 阶段', title: 'AI 全产业链入行与跃迁指南', sub: '一手名校课程、开源源码精读、简历级项目与跨界 90 天路线' },
+        { mode: 'careers', label: '一线岗位', num: '08', meta: '海外 10 家 × 国内 9 家 · 官方 JD 驱动', title: '国内外一线 AI 岗位全景图', sub: '7 大岗位族横评、RS vs RE 薪资与面试真相、官方 Careers 直达' }
+      ];
+
+      if (guideStripEl) guideStripEl.innerHTML = '';
+      guideNavs.forEach(g => {
+        const isAct = state.mode === g.mode;
+        const navBtn = document.createElement('button');
+        navBtn.type = 'button';
+        navBtn.className = 'nav-link is-guide' + (isAct ? ' active' : '');
+        navBtn.textContent = g.label;
+        navBtn.onclick = () => switchMode(g.mode, true);
+        navSectorsEl.appendChild(navBtn);
+
+        if (guideStripEl) {
+          const stripBtn = document.createElement('button');
+          stripBtn.type = 'button';
+          stripBtn.className = 'guide-strip-btn' + (isAct ? ' active' : '');
+          stripBtn.innerHTML = `
+            <span class="gs-left">
+              <span class="gs-meta">${g.num} · ${g.meta}</span>
+              <span class="gs-title">${g.title}</span>
+              <span class="gs-sub">${g.sub}</span>
+            </span>
+            <span class="gs-arrow">${isAct ? '●' : '→'}</span>
+          `;
+          stripBtn.onclick = () => switchMode(g.mode, true);
+          guideStripEl.appendChild(stripBtn);
+        }
+      });
+    }
   }
 
-  // Render workspace toolbar & trace filters
+  // Toolbar
   function renderToolbar() {
+    if (state.mode === 'roadmap' && GUIDE) {
+      wsTitleEl.textContent = GUIDE.roadmap.title;
+      viewSwitchEl.style.display = 'none';
+      ecoSwitchEl.style.display = 'none';
+      traceBarEl.innerHTML = '';
+
+      // Stage filters
+      GUIDE.roadmap.stages.forEach(st => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'trace-btn' + (state.rmStage === st.id ? ' active' : '');
+        btn.textContent = st.label;
+        btn.onclick = () => { state.rmStage = st.id; renderWorkspace(false); };
+        traceBarEl.appendChild(btn);
+      });
+
+      const sep = document.createElement('span');
+      sep.className = 'nav-divider';
+      sep.style.margin = '0 6px';
+      traceBarEl.appendChild(sep);
+
+      // Sector filters
+      [{ id: 'all', label: '全部 6 大板块' }, ...DOMAINS.map(d => ({ id: d.id, label: SHORT_LABELS[d.id] }))].forEach(sec => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'trace-btn' + (state.rmSector === sec.id ? ' active' : '');
+        btn.textContent = sec.label;
+        btn.onclick = () => { state.rmSector = sec.id; renderWorkspace(false); };
+        traceBarEl.appendChild(btn);
+      });
+      return;
+    }
+
+    if (state.mode === 'careers' && GUIDE) {
+      wsTitleEl.textContent = GUIDE.careers.title;
+      viewSwitchEl.style.display = 'none';
+      ecoSwitchEl.style.display = 'none';
+      traceBarEl.innerHTML = '';
+
+      [
+        { id: 'all', label: '全部 19 家一线' },
+        { id: 'overseas', label: '海外一线 10 家' },
+        { id: 'domestic', label: '国内一线 9 家' }
+      ].forEach(reg => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'trace-btn' + (state.careerRegion === reg.id ? ' active' : '');
+        btn.textContent = reg.label;
+        btn.onclick = () => { state.careerRegion = reg.id; renderWorkspace(false); };
+        traceBarEl.appendChild(btn);
+      });
+
+      const sep = document.createElement('span');
+      sep.className = 'nav-divider';
+      sep.style.margin = '0 6px';
+      traceBarEl.appendChild(sep);
+
+      [{ id: 'all', label: '全部 7 大岗位族' }, ...GUIDE.careers.roleFamilies.map(r => ({ id: r.id, label: r.id === 'rs-vs-re' ? 'RS vs RE' : r.name.split('（')[0] }))].forEach(rf => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'trace-btn' + (state.careerRole === rf.id ? ' active' : '');
+        btn.textContent = rf.label;
+        btn.onclick = () => { state.careerRole = rf.id; renderWorkspace(false); };
+        traceBarEl.appendChild(btn);
+      });
+      return;
+    }
+
     const d = getDomain();
     wsTitleEl.textContent = d.title;
+    viewSwitchEl.style.display = 'inline-flex';
 
     viewSwitchEl.querySelectorAll('.seg-btn').forEach(b => {
       b.classList.toggle('active', b.dataset.view === state.view);
@@ -178,13 +376,13 @@
       btn.textContent = l.label;
       btn.onclick = () => {
         state.lensId = l.id;
-        renderWorkspace();
+        renderWorkspace(false);
       };
       traceBarEl.appendChild(btn);
     });
   }
 
-  // Compute unique same-domain edges for SVG topology
+  // Unique edges within current domain
   function getDomainEdges(domain) {
     const seen = new Set();
     const edges = [];
@@ -196,7 +394,6 @@
         (n.links || []).forEach(ref => {
           const target = resolveLink(domain.id, ref);
           if (!target || target.domainId !== domain.id || target.id === n.id) return;
-          // Canonical edge pair to avoid duplicate overlapping curves
           const a = layerIdx[n.id] <= layerIdx[target.id] ? n.id : target.id;
           const b = a === n.id ? target.id : n.id;
           const key = `${a}->${b}`;
@@ -209,96 +406,199 @@
     return edges;
   }
 
-  // Render SVG Topology Blueprint
-  function renderTopology() {
-    const d = getDomain();
-    const activeLens = d.lenses.find(l => l.id === state.lensId) || d.lenses[0];
-    const lensSet = activeLens.ids ? new Set(activeLens.ids) : null;
-    const focusId = state.hoveredId || state.selectedId;
+  // Compute canonical 2D coordinates for all visible nodes in current domain
+  function compute2DLayout(domain) {
+    const rects = {};
+    const rails = [];
+    const custom = state.customPos[domain.id] || {};
+    let maxRowCount = 1;
 
-    // Directly connected nodes for hover or selection
-    const linkedSet = new Set();
-    if (focusId) {
-      const edges = getDomainEdges(d);
-      edges.forEach(e => {
-        if (e.from === focusId) linkedSet.add(e.to);
-        if (e.to === focusId) linkedSet.add(e.from);
-      });
-    }
-
-    stageShellEl.className = 'stage-shell' +
-      (state.eco === 'nv' ? ' eco-nv-only' : '') +
-      (state.eco === 'hw' ? ' eco-hw-only' : '');
-
-    blueprintGridEl.innerHTML = '';
-    d.layers.forEach(layer => {
-      const band = document.createElement('section');
-      band.className = 'layer-band';
-      band.innerHTML = `
-        <div class="layer-label">
-          <span class="layer-id">${layer.id}</span>
-          <span class="layer-name">${layer.name}</span>
-        </div>
-      `;
-
-      const row = document.createElement('div');
-      row.className = 'node-row';
-
-      layer.nodes.forEach(node => {
-        const el = document.createElement('article');
-        el.className = 'arch-node';
-        el.dataset.id = node.id;
-        el.dataset.eco = node.eco || 'cn';
-        el.dataset.cross = node.cross ? 'true' : 'false';
-        el.tabIndex = 0;
-
-        if (node.id === state.selectedId) el.classList.add('is-selected');
-        else if (linkedSet.has(node.id)) el.classList.add('is-linked');
-
-        if (lensSet) {
-          if (lensSet.has(node.id)) el.classList.add('is-trace');
-          else el.classList.add('is-dim');
-        } else if (focusId && node.id !== focusId && !linkedSet.has(node.id)) {
-          el.classList.add('is-dim');
-        }
-
-        el.innerHTML = `
-          <div class="node-head">
-            <div class="node-title">${node.title}</div>
-            <span class="node-dot" title="${node.tag}"></span>
-          </div>
-          <p class="node-summary">${node.sub}</p>
-          <div class="node-repos">${node.repos.map(r => `<span class="repo-token">${r}</span>`).join('')}</div>
-          <span class="node-affordance" aria-hidden="true">详情 →</span>
-        `;
-
-        el.onclick = () => selectNode(node.id, true);
-        el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectNode(node.id, true); } };
-        el.onmouseenter = () => {
-          if (state.hoveredId !== node.id) {
-            state.hoveredId = node.id;
-            updateInteractiveHighlights();
-          }
-        };
-        el.onmouseleave = () => {
-          if (state.hoveredId === node.id) {
-            state.hoveredId = null;
-            updateInteractiveHighlights();
-          }
-        };
-
-        row.appendChild(el);
-      });
-
-      band.appendChild(row);
-      blueprintGridEl.appendChild(band);
+    domain.layers.forEach(l => {
+      const vis = l.nodes.filter(n => !(state.eco === 'nv' && n.eco === 'hw') && !(state.eco === 'hw' && n.eco === 'nv'));
+      if (vis.length > maxRowCount) maxRowCount = vis.length;
     });
 
-    requestAnimationFrame(drawWires);
+    const contentAreaW = Math.max(maxRowCount * NODE_W + (maxRowCount - 1) * GAP_X, 960);
+    const worldW = PAD_X + RAIL_W + contentAreaW + PAD_X;
+
+    let curY = PAD_Y;
+    domain.layers.forEach(l => {
+      const vis = l.nodes.filter(n => !(state.eco === 'nv' && n.eco === 'hw') && !(state.eco === 'hw' && n.eco === 'nv'));
+      rails.push({ id: l.id, name: l.name, desc: l.desc, y: curY, h: NODE_H + GAP_Y * 0.45, totalW: worldW - PAD_X * 2 });
+
+      const rowW = vis.length * NODE_W + Math.max(0, vis.length - 1) * GAP_X;
+      const startX = PAD_X + RAIL_W + Math.max(0, (contentAreaW - rowW) * 0.5);
+
+      vis.forEach((n, idx) => {
+        const defX = Math.round(startX + idx * (NODE_W + GAP_X));
+        const defY = Math.round(curY);
+        const pos = custom[n.id] || { x: defX, y: defY };
+        rects[n.id] = { x: pos.x, y: pos.y, w: NODE_W, h: NODE_H, node: n, layer: l };
+      });
+      curY += NODE_H + GAP_Y;
+    });
+
+    const worldH = curY - GAP_Y + PAD_Y * 1.4;
+    state.worldW = worldW;
+    state.worldH = worldH;
+    state.nodeRects = rects;
+    return { rects, rails, worldW, worldH };
   }
 
-  // Fast highlight update on hover without tearing down DOM
-  function updateInteractiveHighlights() {
+  // Apply 2D pan/zoom transform
+  function applyTransform() {
+    canvasWorldEl.style.transform = `translate3d(${state.tx.toFixed(1)}px, ${state.ty.toFixed(1)}px, 0) scale(${state.zoom.toFixed(4)})`;
+    // Sync subtle dot background with pan & zoom
+    const gridStep = Math.max(12, 24 * state.zoom);
+    canvasViewportEl.style.backgroundSize = `${gridStep.toFixed(1)}px ${gridStep.toFixed(1)}px`;
+    canvasViewportEl.style.backgroundPosition = `${(state.tx % gridStep).toFixed(1)}px ${(state.ty % gridStep).toFixed(1)}px`;
+    zoomValEl.textContent = `${Math.round(state.zoom * 100)}%`;
+    renderMinimap();
+  }
+
+  function fitToView(preferTop) {
+    const vp = canvasViewportEl.getBoundingClientRect();
+    if (!vp.width || !vp.height) return;
+    const scaleX = (vp.width - 48) / state.worldW;
+    const scaleY = (vp.height - 84) / state.worldH;
+    const fitZ = Math.min(scaleX, scaleY, 1.02);
+    // Keep legible zoom floor on tall 8-layer stacks (pan smoothly down)
+    state.zoom = Math.max(0.54, Math.min(1.05, preferTop ? Math.max(fitZ, Math.min(scaleX, 0.88)) : fitZ));
+    state.tx = Math.round((vp.width - state.worldW * state.zoom) * 0.5);
+    state.ty = preferTop ? 18 : Math.round(Math.max(18, (vp.height - state.worldH * state.zoom) * 0.45));
+    applyTransform();
+  }
+
+  function zoomBy(factor, clientX, clientY) {
+    const vp = canvasViewportEl.getBoundingClientRect();
+    const cx = clientX !== undefined ? clientX - vp.left : vp.width * 0.5;
+    const cy = clientY !== undefined ? clientY - vp.top : vp.height * 0.5;
+    const nextZ = Math.max(0.38, Math.min(1.85, state.zoom * factor));
+    const ratio = nextZ / state.zoom;
+    state.tx = cx - (cx - state.tx) * ratio;
+    state.ty = cy - (cy - state.ty) * ratio;
+    state.zoom = nextZ;
+    applyTransform();
+  }
+
+  // Render Infinite 2D Canvas
+  function renderCanvas(autoFit) {
+    const d = getDomain();
+    const { rects, rails, worldW, worldH } = compute2DLayout(d);
+
+    canvasWorldEl.style.width = `${worldW}px`;
+    canvasWorldEl.style.height = `${worldH}px`;
+    worldWiresEl.setAttribute('width', String(worldW));
+    worldWiresEl.setAttribute('height', String(worldH));
+    worldWiresEl.setAttribute('viewBox', `0 0 ${worldW} ${worldH}`);
+
+    // Render left layer rails
+    worldRailsEl.innerHTML = rails.map(r => `
+      <div class="world-rail" style="left:${PAD_X}px;top:${r.y}px;width:${r.totalW}px;height:${NODE_H + 18}px;">
+        <div style="width:${RAIL_W - 18}px;">
+          <div class="world-rail-id">${r.id}</div>
+          <div class="world-rail-name">${r.name}</div>
+          <div class="world-rail-desc">${r.desc}</div>
+        </div>
+      </div>
+    `).join('');
+
+    // Render draggable nodes
+    worldNodesEl.innerHTML = '';
+    Object.keys(rects).forEach(id => {
+      const box = rects[id];
+      const n = box.node;
+      const el = document.createElement('article');
+      el.className = 'flow-node';
+      el.dataset.id = n.id;
+      el.dataset.eco = n.eco || 'cn';
+      el.dataset.cross = n.cross ? 'true' : 'false';
+      el.style.left = `${box.x}px`;
+      el.style.top = `${box.y}px`;
+      el.style.width = `${box.w}px`;
+      el.style.minHeight = `${box.h}px`;
+
+      el.innerHTML = `
+        <div class="node-head">
+          <div class="node-title">${n.title}</div>
+          <span class="node-dot" title="${n.tag}"></span>
+        </div>
+        <p class="node-summary">${n.sub}</p>
+        <div class="node-repos">${renderRepoHtml(n.repos, 'node')}</div>
+      `;
+
+      // Hover intent
+      el.onmouseenter = () => {
+        if (state.hoveredId !== n.id) {
+          state.hoveredId = n.id;
+          updateNodeAndWireStates();
+        }
+      };
+      el.onmouseleave = () => {
+        if (state.hoveredId === n.id) {
+          state.hoveredId = null;
+          updateNodeAndWireStates();
+        }
+      };
+
+      // Node drag vs click (with 5px touch/drag tolerance)
+      el.addEventListener('pointerdown', e => {
+        if (e.target.closest('a[data-repo-link]')) return; // Let repo links open directly!
+        e.stopPropagation();
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const origX = box.x;
+        const origY = box.y;
+        let moved = false;
+
+        el.setPointerCapture(e.pointerId);
+
+        const onMove = ev => {
+          const dx = ev.clientX - startX;
+          const dy = ev.clientY - startY;
+          if (!moved && Math.hypot(dx, dy) > 5) {
+            moved = true;
+            el.classList.add('is-dragging');
+          }
+          if (moved) {
+            box.x = Math.round(origX + dx / state.zoom);
+            box.y = Math.round(origY + dy / state.zoom);
+            el.style.left = `${box.x}px`;
+            el.style.top = `${box.y}px`;
+            if (!state.customPos[d.id]) state.customPos[d.id] = {};
+            state.customPos[d.id][n.id] = { x: box.x, y: box.y };
+            drawWorldWires();
+            renderMinimap();
+          }
+        };
+
+        const onUp = ev => {
+          el.removeEventListener('pointermove', onMove);
+          el.removeEventListener('pointerup', onUp);
+          el.removeEventListener('pointercancel', onUp);
+          el.classList.remove('is-dragging');
+          if (!moved) {
+            selectNode(n.id, true);
+          }
+        };
+
+        el.addEventListener('pointermove', onMove);
+        el.addEventListener('pointerup', onUp);
+        el.addEventListener('pointercancel', onUp);
+      });
+
+      worldNodesEl.appendChild(el);
+    });
+
+    updateNodeAndWireStates();
+    if (autoFit) {
+      requestAnimationFrame(() => fitToView(true));
+    } else {
+      applyTransform();
+    }
+  }
+
+  function updateNodeAndWireStates() {
     const d = getDomain();
     const activeLens = d.lenses.find(l => l.id === state.lensId) || d.lenses[0];
     const lensSet = activeLens.ids ? new Set(activeLens.ids) : null;
@@ -313,103 +613,285 @@
       });
     }
 
-    blueprintGridEl.querySelectorAll('.arch-node').forEach(el => {
+    worldNodesEl.querySelectorAll('.flow-node').forEach(el => {
       const id = el.dataset.id;
       el.classList.toggle('is-selected', id === state.selectedId);
       el.classList.toggle('is-linked', id !== state.selectedId && linkedSet.has(id));
-      const inLens = !lensSet || lensSet.has(id);
       el.classList.toggle('is-trace', Boolean(lensSet && lensSet.has(id)));
-      const dimmed = lensSet ? !inLens : Boolean(focusId && id !== focusId && !linkedSet.has(id));
+      const dimmed = lensSet
+        ? !lensSet.has(id)
+        : Boolean(focusId && id !== focusId && !linkedSet.has(id));
       el.classList.toggle('is-dim', dimmed);
     });
 
-    drawWires();
+    drawWorldWires();
+    renderMinimap();
   }
 
-  // Draw live cubic-Bezier SVG signal wires between connected nodes
-  function drawWires() {
-    if (state.view !== 'topology' || window.innerWidth <= 680) {
-      wireLayerEl.innerHTML = '';
-      return;
+  function computeBezierEdge(a, b) {
+    const sameRow = Math.abs(a.y - b.y) < 42;
+    if (sameRow) {
+      const left = a.x < b.x ? a : b;
+      const right = a.x < b.x ? b : a;
+      const x1 = left.x + left.w;
+      const y1 = left.y + left.h * 0.5;
+      const x2 = right.x;
+      const y2 = right.y + right.h * 0.5;
+      const mx = (x1 + x2) * 0.5;
+      return { d: `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`, x1, y1, x2, y2 };
     }
+    const top = a.y < b.y ? a : b;
+    const bot = a.y < b.y ? b : a;
+    const x1 = top.x + top.w * 0.5;
+    const y1 = top.y + top.h;
+    const x2 = bot.x + bot.w * 0.5;
+    const y2 = bot.y;
+    const dy = Math.max(28, (y2 - y1) * 0.48);
+    return { d: `M ${x1} ${y1} C ${x1} ${y1 + dy}, ${x2} ${y2 - dy}, ${x2} ${y2}`, x1, y1, x2, y2 };
+  }
 
+  function drawWorldWires() {
     const d = getDomain();
     const edges = getDomainEdges(d);
+    const rects = state.nodeRects;
     const activeLens = d.lenses.find(l => l.id === state.lensId) || d.lenses[0];
     const lensSet = activeLens.ids ? new Set(activeLens.ids) : null;
     const focusId = state.hoveredId || state.selectedId;
 
-    const stageRect = stageShellEl.getBoundingClientRect();
-    if (!stageRect.width || !stageRect.height) return;
-
-    wireLayerEl.setAttribute('viewBox', `0 0 ${stageRect.width} ${stageRect.height}`);
-
-    const rects = {};
-    blueprintGridEl.querySelectorAll('.arch-node').forEach(el => {
-      if (el.offsetParent === null) return; // hidden by eco filter
-      const r = el.getBoundingClientRect();
-      rects[el.dataset.id] = {
-        x: r.left - stageRect.left,
-        y: r.top - stageRect.top,
-        w: r.width,
-        h: r.height
-      };
-    });
-
-    const idlePaths = [];
-    const activePaths = [];
-    const pulses = [];
-    const ports = [];
-
+    const idle = [], active = [], pulses = [], ports = [];
     edges.forEach(e => {
-      const a = rects[e.from];
-      const b = rects[e.to];
+      const a = rects[e.from], b = rects[e.to];
       if (!a || !b) return;
-
-      const sameRow = Math.abs(a.y - b.y) < 24;
-      let dPath, x1, y1, x2, y2;
-
-      if (sameRow) {
-        const leftBox = a.x < b.x ? a : b;
-        const rightBox = a.x < b.x ? b : a;
-        x1 = leftBox.x + leftBox.w;
-        y1 = leftBox.y + leftBox.h * 0.5;
-        x2 = rightBox.x;
-        y2 = rightBox.y + rightBox.h * 0.5;
-        const mx = (x1 + x2) / 2;
-        dPath = `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`;
-      } else {
-        const topBox = a.y < b.y ? a : b;
-        const botBox = a.y < b.y ? b : a;
-        x1 = topBox.x + topBox.w * 0.5;
-        y1 = topBox.y + topBox.h;
-        x2 = botBox.x + botBox.w * 0.5;
-        y2 = botBox.y;
-        const dy = Math.max(24, (y2 - y1) * 0.48);
-        dPath = `M ${x1} ${y1} C ${x1} ${y1 + dy}, ${x2} ${y2 - dy}, ${x2} ${y2}`;
-      }
-
+      const geom = computeBezierEdge(a, b);
       const touchesFocus = focusId && (e.from === focusId || e.to === focusId);
-      const inLensChain = lensSet && lensSet.has(e.from) && lensSet.has(e.to);
+      const inLens = lensSet && lensSet.has(e.from) && lensSet.has(e.to);
 
-      if (touchesFocus || inLensChain) {
-        const cls = touchesFocus ? 'wire-path is-active' : 'wire-path is-hover';
-        activePaths.push(`<path class="${cls}" d="${dPath}" />`);
+      if (touchesFocus || inLens) {
+        active.push(`<path class="wire-path ${touchesFocus ? 'is-active' : 'is-hover'}" d="${geom.d}" />`);
         if (touchesFocus) {
-          pulses.push(`<path class="wire-pulse" d="${dPath}" />`);
-          ports.push(`<circle class="wire-port" cx="${x1}" cy="${y1}" r="3.2" />`);
-          ports.push(`<circle class="wire-port" cx="${x2}" cy="${y2}" r="3.2" />`);
+          pulses.push(`<path class="wire-pulse" d="${geom.d}" />`);
+          ports.push(`<circle class="wire-port" cx="${geom.x1}" cy="${geom.y1}" r="3.5" />`);
+          ports.push(`<circle class="wire-port" cx="${geom.x2}" cy="${geom.y2}" r="3.5" />`);
         }
       } else {
-        const dimCls = (focusId || lensSet) ? 'wire-path is-dim' : 'wire-path';
-        idlePaths.push(`<path class="${dimCls}" d="${dPath}" />`);
+        idle.push(`<path class="wire-path ${(focusId || lensSet) ? 'is-dim' : ''}" d="${geom.d}" />`);
       }
     });
 
-    wireLayerEl.innerHTML = idlePaths.join('') + activePaths.join('') + pulses.join('') + ports.join('');
+    worldWiresEl.innerHTML = idle.join('') + active.join('') + pulses.join('') + ports.join('');
   }
 
-  // Render Editorial Spec Matrix View
+  // Live Minimap rendering & click-to-pan
+  function renderMinimap() {
+    const mw = 180, mh = 124;
+    const scale = Math.min((mw - 12) / state.worldW, (mh - 12) / state.worldH);
+    const ox = (mw - state.worldW * scale) * 0.5;
+    const oy = (mh - state.worldH * scale) * 0.5;
+    const cs = getComputedStyle(document.documentElement);
+    const colNode = cs.getPropertyValue('--hairline-strong').trim() || '#94a3b8';
+    const colAccent = cs.getPropertyValue('--accent').trim() || '#0284c7';
+
+    const boxes = Object.keys(state.nodeRects).map(id => {
+      const b = state.nodeRects[id];
+      const fill = id === state.selectedId ? colAccent : colNode;
+      return `<rect x="${(ox + b.x * scale).toFixed(1)}" y="${(oy + b.y * scale).toFixed(1)}" width="${Math.max(4, b.w * scale).toFixed(1)}" height="${Math.max(3, b.h * scale).toFixed(1)}" rx="1.5" fill="${fill}" opacity="${id === state.selectedId ? 0.95 : 0.65}" />`;
+    }).join('');
+
+    const vp = canvasViewportEl.getBoundingClientRect();
+    let vpRect = '';
+    if (vp.width && vp.height) {
+      const vx = (-state.tx / state.zoom) * scale + ox;
+      const vy = (-state.ty / state.zoom) * scale + oy;
+      const vw = (vp.width / state.zoom) * scale;
+      const vh = (vp.height / state.zoom) * scale;
+      vpRect = `<rect x="${vx.toFixed(1)}" y="${vy.toFixed(1)}" width="${vw.toFixed(1)}" height="${vh.toFixed(1)}" fill="${colAccent}" fill-opacity="0.1" stroke="${colAccent}" stroke-width="1.2" rx="2" />`;
+    }
+    minimapSvgEl.innerHTML = boxes + vpRect;
+    minimapSvgEl._meta = { scale, ox, oy };
+  }
+
+  minimapSvgEl.addEventListener('pointerdown', e => {
+    const panToMinimapPoint = ev => {
+      const m = minimapSvgEl._meta;
+      if (!m) return;
+      const r = minimapSvgEl.getBoundingClientRect();
+      const vp = canvasViewportEl.getBoundingClientRect();
+      const wx = ((ev.clientX - r.left) * (180 / r.width) - m.ox) / m.scale;
+      const wy = ((ev.clientY - r.top) * (124 / r.height) - m.oy) / m.scale;
+      state.tx = vp.width * 0.5 - wx * state.zoom;
+      state.ty = vp.height * 0.5 - wy * state.zoom;
+      applyTransform();
+    };
+    panToMinimapPoint(e);
+    const onMove = ev => panToMinimapPoint(ev);
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  });
+
+  // Canvas Background Pan & Wheel Zoom
+  canvasViewportEl.addEventListener('pointerdown', e => {
+    if (e.target.closest('.flow-node')) return;
+    canvasViewportEl.classList.add('is-panning');
+    const sx = e.clientX, sy = e.clientY;
+    const otx = state.tx, oty = state.ty;
+    canvasViewportEl.setPointerCapture(e.pointerId);
+
+    const onMove = ev => {
+      state.tx = otx + (ev.clientX - sx);
+      state.ty = oty + (ev.clientY - sy);
+      applyTransform();
+    };
+    const onUp = () => {
+      canvasViewportEl.classList.remove('is-panning');
+      canvasViewportEl.removeEventListener('pointermove', onMove);
+      canvasViewportEl.removeEventListener('pointerup', onUp);
+      canvasViewportEl.removeEventListener('pointercancel', onUp);
+    };
+    canvasViewportEl.addEventListener('pointermove', onMove);
+    canvasViewportEl.addEventListener('pointerup', onUp);
+    canvasViewportEl.addEventListener('pointercancel', onUp);
+  });
+
+  canvasViewportEl.addEventListener('wheel', e => {
+    if (e.ctrlKey || e.metaKey || canvasFrameEl.classList.contains('is-fullscreen')) {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.09 : 0.92;
+      zoomBy(factor, e.clientX, e.clientY);
+    }
+  }, { passive: false });
+
+  // ================= EXPORT STANDALONE SVG & 2x HIGH-DPI PNG =================
+  function escXml(str) {
+    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function buildStandaloneSvgString() {
+    const d = getDomain();
+    const isDark = document.documentElement.dataset.theme === 'dark';
+    const bg = isDark ? '#07090d' : '#f8f9fb';
+    const cardBg = isDark ? '#0b0d12' : '#ffffff';
+    const border = isDark ? '#272c38' : '#d8dee8';
+    const ink = isDark ? '#f5f7fa' : '#0f1117';
+    const sec = isDark ? '#9aa4b5' : '#4b5563';
+    const muted = isDark ? '#687386' : '#7c8594';
+    const accent = isDark ? '#38bdf8' : '#0284c7';
+    const wireCol = isDark ? '#334155' : '#cbd5e1';
+
+    const w = Math.ceil(state.worldW);
+    const h = Math.ceil(state.worldH + 54);
+    const edges = getDomainEdges(d);
+    const rects = state.nodeRects;
+
+    const svgParts = [
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`,
+      `<rect width="${w}" height="${h}" fill="${bg}"/>`,
+      `<text x="36" y="34" font-family="Inter, -apple-system, PingFang SC, sans-serif" font-size="18" font-weight="700" fill="${ink}">AI.ATLAS · ${escXml(d.num)} ${escXml(d.title)}</text>`,
+      `<text x="${w - 36}" y="34" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="11" fill="${muted}">pixelieee.github.io/ai-industry-atlas</text>`,
+      `<g transform="translate(0, 44)">`
+    ];
+
+    // Wires
+    edges.forEach(e => {
+      const a = rects[e.from], b = rects[e.to];
+      if (!a || !b) return;
+      const g = computeBezierEdge(a, b);
+      svgParts.push(`<path d="${g.d}" fill="none" stroke="${wireCol}" stroke-width="1.5"/>`);
+    });
+
+    // Rails
+    let curY = PAD_Y;
+    d.layers.forEach(l => {
+      svgParts.push(`<text x="${PAD_X + 6}" y="${curY + 24}" font-family="JetBrains Mono, monospace" font-size="12" font-weight="600" fill="${accent}">${escXml(l.id)}</text>`);
+      svgParts.push(`<text x="${PAD_X + 6}" y="${curY + 46}" font-family="Inter, PingFang SC, sans-serif" font-size="13" font-weight="600" fill="${ink}">${escXml(l.name)}</text>`);
+      curY += NODE_H + GAP_Y;
+    });
+
+    // Nodes
+    Object.keys(rects).forEach(id => {
+      const b = rects[id];
+      const n = b.node;
+      const dotCol = n.cross ? '#f59e0b' : (n.eco === 'nv' ? '#10b981' : (n.eco === 'hw' ? '#f43f5e' : accent));
+      const reposLine = n.repos.slice(0, 4).join(' · ');
+      const subShort = n.sub.length > 42 ? n.sub.slice(0, 42) + '…' : n.sub;
+      svgParts.push(
+        `<g transform="translate(${b.x}, ${b.y})">`,
+        `<rect width="${b.w}" height="${b.h}" rx="10" fill="${cardBg}" stroke="${border}" stroke-width="1.2"/>`,
+        `<circle cx="${b.w - 18}" cy="22" r="4" fill="${dotCol}"/>`,
+        `<text x="16" y="28" font-family="Inter, PingFang SC, sans-serif" font-size="13.5" font-weight="600" fill="${ink}">${escXml(n.title.slice(0, 22))}</text>`,
+        `<text x="16" y="54" font-family="Inter, PingFang SC, sans-serif" font-size="11.5" fill="${sec}">${escXml(subShort.slice(0, 24))}</text>`,
+        `<text x="16" y="74" font-family="Inter, PingFang SC, sans-serif" font-size="11.5" fill="${sec}">${escXml(subShort.slice(24))}</text>`,
+        `<text x="16" y="${b.h - 18}" font-family="JetBrains Mono, monospace" font-size="10.5" fill="${accent}">${escXml(reposLine.slice(0, 42))}</text>`,
+        `</g>`
+      );
+    });
+
+    svgParts.push(`</g></svg>`);
+    return { svg: svgParts.join('\n'), w, h };
+  }
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  document.getElementById('exportSvgBtn').onclick = () => {
+    const { svg } = buildStandaloneSvgString();
+    downloadBlob(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), `ai-atlas-${state.domainId}.svg`);
+    showToast(`已导出矢量图 ai-atlas-${state.domainId}.svg`);
+  };
+
+  document.getElementById('exportPngBtn').onclick = () => {
+    const { svg, w, h } = buildStandaloneSvgString();
+    const img = new Image();
+    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    img.onload = () => {
+      const scale = 2;
+      const canvas = document.createElement('canvas');
+      canvas.width = w * scale;
+      canvas.height = h * scale;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(scale, scale);
+      ctx.drawImage(img, 0, 0);
+      URL.revokeObjectURL(url);
+      canvas.toBlob(pngBlob => {
+        if (pngBlob) {
+          downloadBlob(pngBlob, `ai-atlas-${state.domainId}.png`);
+          showToast(`已导出 2x 高清图 ai-atlas-${state.domainId}.png`);
+        }
+      }, 'image/png');
+    };
+    img.src = url;
+  };
+
+  // HUD buttons
+  document.getElementById('zoomInBtn').onclick = () => zoomBy(1.16);
+  document.getElementById('zoomOutBtn').onclick = () => zoomBy(0.86);
+  document.getElementById('fitViewBtn').onclick = () => fitToView(false);
+  document.getElementById('resetLayoutBtn').onclick = () => {
+    delete state.customPos[state.domainId];
+    renderCanvas(true);
+    showToast('已重置节点布局');
+  };
+  document.getElementById('fullscreenBtn').onclick = toggleFullscreen;
+
+  function toggleFullscreen() {
+    const on = canvasFrameEl.classList.toggle('is-fullscreen');
+    document.getElementById('fullscreenBtn').textContent = on ? '退出' : '全屏';
+    requestAnimationFrame(() => fitToView(false));
+  }
+
+  // Editorial Matrix View (with clickable GitHub/GitCode links)
   function renderMatrix() {
     const d = getDomain();
     const activeLens = d.lenses.find(l => l.id === state.lensId) || d.lenses[0];
@@ -428,7 +910,7 @@
               <div class="mx-title">${n.title}</div>
               <div class="mx-sub">${n.sub}</div>
             </td>
-            <td class="mx-repos">${n.repos.join(' · ')}</td>
+            <td><div class="mx-repos">${renderRepoHtml(n.repos, 'node')}</div></td>
           </tr>
         `;
       });
@@ -440,7 +922,7 @@
           <tr>
             <th style="width:200px;">层级</th>
             <th>工程模块与定位</th>
-            <th style="width:320px;">代表开源仓库与技术栈</th>
+            <th style="width:360px;">开源仓库直链与技术栈</th>
           </tr>
         </thead>
         <tbody>${rowsHtml}</tbody>
@@ -448,24 +930,274 @@
     `;
 
     matrixShellEl.querySelectorAll('tbody tr').forEach(tr => {
-      tr.onclick = () => selectNode(tr.dataset.id, true);
+      tr.onclick = e => {
+        if (e.target.closest('a[data-repo-link]')) return;
+        selectNode(tr.dataset.id, true);
+      };
     });
   }
 
-  function renderWorkspace() {
+  // ================= RENDER ROADMAP VIEW =================
+  function renderRoadmap() {
+    if (!GUIDE || !roadmapShellEl) return;
+    const rm = GUIDE.roadmap;
+    const filteredSectors = rm.sectors.filter(s => state.rmSector === 'all' || s.domainId === state.rmSector);
+
+    const signalsHtml = rm.principles.map(p => `
+      <div class="signal-cell">
+        <div>
+          <div class="signal-author">${p.author}</div>
+          <div class="signal-role">${p.role}</div>
+        </div>
+        <p class="signal-quote">${p.quote}</p>
+        <a class="signal-link" href="${p.sourceUrl}" target="_blank" rel="noopener">${p.sourceLabel} ↗</a>
+      </div>
+    `).join('');
+
+    const sectorsHtml = filteredSectors.map(sec => {
+      const tracks = sec.tracks.filter(t => state.rmStage === 'all' || t.stage === state.rmStage);
+      const tracksHtml = tracks.map(t => `
+        <div class="rm-track" data-stage="${t.stage}">
+          <div class="rm-stage-bar">
+            <span class="rm-stage-tag">${t.stageLabel}</span>
+            <span class="rm-horizon">${t.horizon}</span>
+          </div>
+          <p class="rm-goal">${t.goal}</p>
+          <div>
+            <div class="rm-subhead">一手课程 / 官方文档 / 核心论文</div>
+            <ul class="rm-list">
+              ${t.resources.map(r => `<li><a class="rm-link" href="${r.url}" target="_blank" rel="noopener">${r.title} ↗</a></li>`).join('')}
+            </ul>
+          </div>
+          <div>
+            <div class="rm-subhead">高星源码精读清单</div>
+            <ul class="rm-list">
+              ${t.codeReading.map(c => `<li><a class="rm-link" href="${c.url}" target="_blank" rel="noopener">${c.name} ↗</a></li>`).join('')}
+            </ul>
+          </div>
+          <div>
+            <div class="rm-subhead">简历级实战里程碑</div>
+            <p class="rm-milestone">${t.milestone}</p>
+          </div>
+          <div>
+            <div class="rm-subhead">新人高频避坑</div>
+            <div class="rm-pitfall">${t.pitfall}</div>
+          </div>
+        </div>
+      `).join('');
+
+      return `
+        <section class="rm-sector" data-rm-sector="${sec.domainId}">
+          <div class="rm-sector-head">
+            <div>
+              <h3 class="rm-sector-title"><span class="rm-sector-num">${sec.num}</span><span>${sec.name}</span></h3>
+              <p class="rm-sector-tagline">${sec.tagline}</p>
+            </div>
+            <button type="button" class="rm-jump-arch" data-jump-domain="${sec.domainId}">查看对应 2D 架构图 →</button>
+          </div>
+          <div class="rm-tracks${tracks.length === 1 ? ' single-col' : ''}">${tracksHtml}</div>
+        </section>
+      `;
+    }).join('');
+
+    const transHtml = rm.transitions.map(tr => `
+      <div class="transition-cell">
+        <div class="tr-route">${tr.from}<span class="tr-arrow">→</span>${tr.to}</div>
+        <p class="tr-text"><span class="tr-label">天然杠杆：</span>${tr.advantage}</p>
+        <p class="tr-text"><span class="tr-label">90 天切入：</span>${tr.plan}</p>
+      </div>
+    `).join('');
+
+    roadmapShellEl.innerHTML = `
+      <p class="guide-intro">${rm.subtitle}</p>
+
+      <section class="guide-block">
+        <div class="guide-block-head">
+          <h3 class="guide-block-title">一线从业者与 Lab 负责人共识锚点</h3>
+          <span class="guide-block-meta">6 组已核验 X 一手原帖</span>
+        </div>
+        <div class="signals-grid">${signalsHtml}</div>
+      </section>
+
+      <section class="guide-block">
+        <div class="guide-block-head">
+          <h3 class="guide-block-title">6 大产业链板块 × 三阶段跃迁路线图</h3>
+          <span class="guide-block-meta">当前显示 ${filteredSectors.length} 个板块</span>
+        </div>
+        ${sectorsHtml}
+      </section>
+
+      <section class="guide-block">
+        <div class="guide-block-head">
+          <h3 class="guide-block-title">4 类工程师跨界转型 90 天速查路线</h3>
+          <span class="guide-block-meta">云原生 / 后端 / 传统算法 / 在校生</span>
+        </div>
+        <div class="transition-grid">${transHtml}</div>
+      </section>
+    `;
+
+    roadmapShellEl.querySelectorAll('[data-jump-domain]').forEach(btn => {
+      btn.onclick = () => switchDomain(btn.dataset.jumpDomain, true);
+    });
+  }
+
+  // ================= RENDER CAREERS VIEW =================
+  function renderCareers() {
+    if (!GUIDE || !careersShellEl) return;
+    const cr = GUIDE.careers;
+    const filteredRoles = cr.roleFamilies.filter(r => state.careerRole === 'all' || r.id === state.careerRole);
+    const filteredCompanies = cr.companies.filter(c => state.careerRegion === 'all' || c.region === state.careerRegion);
+
+    const rolesHtml = filteredRoles.map(r => `
+      <article class="role-row" data-role-id="${r.id}">
+        <div class="role-left">
+          <h3 class="role-name">${r.name}</h3>
+          <div class="role-stack-list">${r.stack.map(s => `<span class="role-stack-chip">${s}</span>`).join('')}</div>
+          <button type="button" class="rm-jump-arch" style="align-self:flex-start;" data-jump-domain="${r.domainId}">看对应架构板块 →</button>
+        </div>
+        <div class="role-right">
+          <div class="role-field">
+            <h4>核心职责边界</h4>
+            <p>${r.scope}</p>
+          </div>
+          <div class="role-field is-bar">
+            <h4>一手面试与筛选标准</h4>
+            <p>${r.interviewBar}</p>
+          </div>
+          <div class="role-field">
+            <h4>海外 vs 国内招聘差异</h4>
+            <p>${r.diff}</p>
+          </div>
+          <div class="role-field">
+            <h4>最佳跨岗切入路径</h4>
+            <p>${r.transition}</p>
+          </div>
+        </div>
+      </article>
+    `).join('');
+
+    const rsReHtml = cr.rsReComparison.map(row => `
+      <tr>
+        <td><strong>${row.dim}</strong></td>
+        <td>${row.rs}</td>
+        <td>${row.re}</td>
+      </tr>
+    `).join('');
+
+    const companiesHtml = filteredCompanies.map(c => `
+      <article class="company-cell" data-region="${c.region}" data-company-name="${c.name}">
+        <div class="company-top">
+          <div>
+            <div class="company-name-row">
+              <h3 class="company-name">${c.name}</h3>
+              <span class="company-badge">${c.region === 'overseas' ? '海外一线' : '国内一线'}</span>
+            </div>
+            <span class="company-hq">${c.hq}</span>
+          </div>
+          <a class="company-portal" href="${c.careersUrl}" target="_blank" rel="noopener">官方 Careers ↗</a>
+        </div>
+        <div class="company-tracks">${c.tracks.map(t => `<span class="company-track">${t}</span>`).join('')}</div>
+        <p class="company-line"><strong>标志性技术栈：</strong>${c.stack}</p>
+        <p class="company-line"><strong>一手招聘信号：</strong>${c.signal}</p>
+      </article>
+    `).join('');
+
+    const sourcesHtml = cr.sourcesLedger.map(s => `
+      <a class="source-item" href="${s.url}" target="_blank" rel="noopener">
+        <span>${s.label}</span>
+        <span>打开 ↗</span>
+      </a>
+    `).join('');
+
+    careersShellEl.innerHTML = `
+      <p class="guide-intro">${cr.subtitle}</p>
+
+      <section class="guide-block">
+        <div class="guide-block-head">
+          <h3 class="guide-block-title">7 大核心岗位族横向对照</h3>
+          <span class="guide-block-meta">当前显示 ${filteredRoles.length} 个岗位族</span>
+        </div>
+        <div class="role-list">${rolesHtml}</div>
+      </section>
+
+      <section class="guide-block">
+        <div class="guide-block-head">
+          <h3 class="guide-block-title">Research Scientist（RS）vs Research Engineer（RE）边界与公开基准</h3>
+          <span class="guide-block-meta">基于 GDM / Anthropic / OpenAI 一手公开信息</span>
+        </div>
+        <div class="editorial-table-wrap">
+          <table class="editorial-table">
+            <thead>
+              <tr>
+                <th style="width:190px;">对比维度</th>
+                <th>Research Scientist（RS）</th>
+                <th>Research Engineer（RE）</th>
+              </tr>
+            </thead>
+            <tbody>${rsReHtml}</tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="guide-block">
+        <div class="guide-block-head">
+          <h3 class="guide-block-title">国内外一线 AI 机构官方招聘档案</h3>
+          <span class="guide-block-meta">当前显示 ${filteredCompanies.length} 家（均附真实官网入口）</span>
+        </div>
+        <div class="company-grid">${companiesHtml}</div>
+      </section>
+
+      <section class="guide-block">
+        <div class="guide-block-head">
+          <h3 class="guide-block-title">一手权威信源索引（零二手内容农场）</h3>
+          <span class="guide-block-meta">${cr.sourcesLedger.length} 条可点击核验出处</span>
+        </div>
+        <div class="sources-grid">${sourcesHtml}</div>
+      </section>
+    `;
+
+    careersShellEl.querySelectorAll('[data-jump-domain]').forEach(btn => {
+      btn.onclick = () => switchDomain(btn.dataset.jumpDomain, true);
+    });
+  }
+
+  function renderWorkspace(autoFit) {
     renderToolbar();
-    if (state.view === 'topology') {
-      stageShellEl.hidden = false;
+    if (state.mode === 'roadmap') {
+      canvasFrameEl.hidden = true;
       matrixShellEl.hidden = true;
-      renderTopology();
+      if (careersShellEl) careersShellEl.hidden = true;
+      if (roadmapShellEl) {
+        roadmapShellEl.hidden = false;
+        renderRoadmap();
+      }
+      return;
+    }
+    if (state.mode === 'careers') {
+      canvasFrameEl.hidden = true;
+      matrixShellEl.hidden = true;
+      if (roadmapShellEl) roadmapShellEl.hidden = true;
+      if (careersShellEl) {
+        careersShellEl.hidden = false;
+        renderCareers();
+      }
+      return;
+    }
+
+    if (roadmapShellEl) roadmapShellEl.hidden = true;
+    if (careersShellEl) careersShellEl.hidden = true;
+    if (state.view === 'canvas') {
+      canvasFrameEl.hidden = false;
+      matrixShellEl.hidden = true;
+      renderCanvas(autoFit);
     } else {
-      stageShellEl.hidden = true;
+      canvasFrameEl.hidden = true;
       matrixShellEl.hidden = false;
       renderMatrix();
     }
   }
 
-  // Render Slide-In Detail Drawer
+  // Slide-in Detail Drawer (with clickable GitHub/GitCode badges)
   function renderDrawer() {
     if (!state.selectedId || !state.drawerOpen) {
       detailDrawerEl.classList.remove('open');
@@ -478,9 +1210,7 @@
     const node = NODE_BY_KEY[`${d.id}/${state.selectedId}`];
     if (!node) return;
 
-    const relLinks = (node.links || [])
-      .map(ref => resolveLink(d.id, ref))
-      .filter(Boolean);
+    const relLinks = (node.links || []).map(ref => resolveLink(d.id, ref)).filter(Boolean);
 
     detailDrawerEl.innerHTML = `
       <div class="drw-top">
@@ -502,9 +1232,9 @@
       </div>
 
       <div class="drw-section">
-        <h4 class="drw-heading">生态对照与代表仓库</h4>
+        <h4 class="drw-heading">开源仓库直链与生态对照</h4>
         <p class="drw-text">${node.detail.pair}</p>
-        <div class="drw-repos">${node.repos.map(r => `<span class="drw-repo">${r}</span>`).join('')}</div>
+        <div class="drw-repos">${renderRepoHtml(node.repos, 'drawer')}</div>
       </div>
 
       <div class="drw-section">
@@ -550,11 +1280,21 @@
     drawerScrimEl.classList.add('open');
   }
 
+  function centerOnNode(nodeId) {
+    const box = state.nodeRects[nodeId];
+    const vp = canvasViewportEl.getBoundingClientRect();
+    if (!box || !vp.width) return;
+    state.zoom = Math.max(state.zoom, 0.85);
+    state.tx = Math.round(vp.width * 0.36 - (box.x + box.w * 0.5) * state.zoom);
+    state.ty = Math.round(vp.height * 0.5 - (box.y + box.h * 0.5) * state.zoom);
+    applyTransform();
+  }
+
   function selectNode(nodeId, openPanel) {
     state.selectedId = nodeId;
     if (openPanel) state.drawerOpen = true;
     syncHash();
-    updateInteractiveHighlights();
+    updateNodeAndWireStates();
     renderDrawer();
   }
 
@@ -562,12 +1302,13 @@
     state.drawerOpen = false;
     state.selectedId = null;
     syncHash();
-    updateInteractiveHighlights();
+    updateNodeAndWireStates();
     renderDrawer();
   }
 
   function switchDomain(domainId, scrollToWs) {
     if (!DOMAIN_BY_ID[domainId]) return;
+    state.mode = 'atlas';
     state.domainId = domainId;
     state.lensId = 'all';
     state.selectedId = null;
@@ -575,7 +1316,22 @@
     state.drawerOpen = false;
     syncHash();
     renderSectorNavs();
-    renderWorkspace();
+    renderWorkspace(true);
+    renderDrawer();
+    if (scrollToWs) {
+      document.getElementById('workspace').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  function switchMode(mode, scrollToWs) {
+    if (mode !== 'roadmap' && mode !== 'careers') return;
+    state.mode = mode;
+    state.selectedId = null;
+    state.hoveredId = null;
+    state.drawerOpen = false;
+    syncHash();
+    renderSectorNavs();
+    renderWorkspace(false);
     renderDrawer();
     if (scrollToWs) {
       document.getElementById('workspace').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -583,47 +1339,122 @@
   }
 
   function jumpToNode(domainId, nodeId) {
-    const changed = state.domainId !== domainId;
+    const changed = state.mode !== 'atlas' || state.domainId !== domainId;
+    state.mode = 'atlas';
     state.domainId = domainId;
     if (changed) state.lensId = 'all';
     state.selectedId = nodeId;
     state.drawerOpen = true;
     syncHash();
     renderSectorNavs();
-    renderWorkspace();
+    renderWorkspace(changed);
     renderDrawer();
     requestAnimationFrame(() => {
-      const targetEl = blueprintGridEl.querySelector(`.arch-node[data-id="${nodeId}"]`);
-      if (targetEl) targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (state.view === 'canvas') centerOnNode(nodeId);
     });
   }
 
-  // Controls binding
+  // View & Eco switches
   viewSwitchEl.querySelectorAll('.seg-btn').forEach(b => {
-    b.onclick = () => {
-      state.view = b.dataset.view;
-      renderWorkspace();
-    };
+    b.onclick = () => { state.view = b.dataset.view; renderWorkspace(true); };
   });
   ecoSwitchEl.querySelectorAll('.seg-btn').forEach(b => {
-    b.onclick = () => {
-      state.eco = b.dataset.eco;
-      renderWorkspace();
-    };
+    b.onclick = () => { state.eco = b.dataset.eco; renderWorkspace(true); };
   });
   drawerScrimEl.onclick = closeDrawer;
 
-  // Theme toggle
+  // Dual Theme Toggle (Default: Vercel/Stripe Editorial Light; Toggle: Obsidian Dark)
   function applyTheme(theme) {
     document.documentElement.dataset.theme = theme;
-    localStorage.setItem('ai-atlas-v3-theme', theme);
+    localStorage.setItem('ai-atlas-v4-theme', theme);
+    themeLabelEl.textContent = theme === 'dark' ? '极简白' : '曜石黑';
+    if (state.view === 'canvas') renderMinimap();
   }
   themeBtnEl.onclick = () => {
-    const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
     applyTheme(next);
   };
 
-  // Global Command Palette
+  // Subtle 3D interactive tilt on hero monolith pedestal
+  const monolithCard = document.getElementById('monolithCard');
+  const monolithSpec = document.getElementById('monolithSpecular');
+  if (monolithCard && window.matchMedia('(pointer: fine)').matches) {
+    monolithCard.addEventListener('mousemove', e => {
+      const r = monolithCard.getBoundingClientRect();
+      const px = (e.clientX - r.left) / r.width;
+      const py = (e.clientY - r.top) / r.height;
+      const rx = (0.5 - py) * 9;
+      const ry = (px - 0.5) * 11;
+      monolithCard.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+      if (monolithSpec) {
+        monolithSpec.style.setProperty('--mx', `${(px * 100).toFixed(1)}%`);
+        monolithSpec.style.setProperty('--my', `${(py * 100).toFixed(1)}%`);
+      }
+    });
+    monolithCard.addEventListener('mouseleave', () => {
+      monolithCard.style.transform = 'rotateX(0deg) rotateY(0deg)';
+    });
+  }
+
+  // Global Command Palette (Indexes all 90 Atlas Modules + Roadmap + Role Families + 19 Official Companies)
+  const SEARCH_ITEMS = ALL_NODES.map(n => ({
+    kind: 'node',
+    title: n.title,
+    sub: n.repos.join(' · '),
+    meta: `${SHORT_LABELS[n.domainId]} · ${n.layerId}`,
+    searchBlob: n.searchBlob,
+    action: () => jumpToNode(n.domainId, n.id)
+  }));
+
+  if (GUIDE) {
+    GUIDE.roadmap.sectors.forEach(sec => {
+      sec.tracks.forEach(tr => {
+        SEARCH_ITEMS.push({
+          kind: 'roadmap',
+          title: `${sec.name.split(' / ')[0]} · ${tr.stageLabel}`,
+          sub: tr.resources.map(r => r.title).join(' · '),
+          meta: '入行指南',
+          searchBlob: [sec.name, sec.tagline, tr.stageLabel, tr.goal, tr.milestone, ...tr.resources.map(r => r.title), ...tr.codeReading.map(c => c.name)].join(' ').toLowerCase(),
+          action: () => {
+            state.rmSector = sec.domainId;
+            state.rmStage = tr.stage;
+            switchMode('roadmap', true);
+          }
+        });
+      });
+    });
+
+    GUIDE.careers.roleFamilies.forEach(rf => {
+      SEARCH_ITEMS.push({
+        kind: 'role',
+        title: rf.name,
+        sub: rf.stack.join(' · '),
+        meta: '岗位族',
+        searchBlob: [rf.name, rf.scope, rf.interviewBar, rf.diff, rf.transition, ...rf.stack].join(' ').toLowerCase(),
+        action: () => {
+          state.careerRole = rf.id;
+          state.careerRegion = 'all';
+          switchMode('careers', true);
+        }
+      });
+    });
+
+    GUIDE.careers.companies.forEach(co => {
+      SEARCH_ITEMS.push({
+        kind: 'company',
+        title: `${co.name}（${co.hq}）`,
+        sub: `${co.tracks.slice(0, 3).join(' · ')}`,
+        meta: co.region === 'overseas' ? '海外一线' : '国内一线',
+        searchBlob: [co.name, co.hq, co.stack, co.signal, ...co.tracks].join(' ').toLowerCase(),
+        action: () => {
+          state.careerRegion = co.region;
+          state.careerRole = 'all';
+          switchMode('careers', true);
+        }
+      });
+    });
+  }
+
   function openCmd() {
     state.cmdOpen = true;
     cmdScrimEl.classList.add('open');
@@ -638,57 +1469,42 @@
   function filterCmd(q) {
     const tokens = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
     state.cmdMatches = tokens.length
-      ? ALL_NODES.filter(n => tokens.every(t => n.searchBlob.includes(t))).slice(0, 18)
-      : ALL_NODES.slice(0, 12);
+      ? SEARCH_ITEMS.filter(item => tokens.every(t => item.searchBlob.includes(t))).slice(0, 20)
+      : SEARCH_ITEMS.slice(0, 12);
     state.cmdIndex = 0;
     renderCmdList();
   }
   function renderCmdList() {
     if (!state.cmdMatches.length) {
-      cmdListEl.innerHTML = `<div class="cmd-empty">未匹配到相关模块或开源仓库</div>`;
+      cmdListEl.innerHTML = `<div class="cmd-empty">未匹配到相关模块、开源仓库、入行路线或公司岗位</div>`;
       return;
     }
     cmdListEl.innerHTML = '';
-    state.cmdMatches.forEach((n, idx) => {
+    state.cmdMatches.forEach((item, idx) => {
       const row = document.createElement('div');
       row.className = 'cmd-row' + (idx === state.cmdIndex ? ' active' : '');
       row.innerHTML = `
         <div style="min-width:0;">
-          <div class="cmd-row-title">${n.title}</div>
-          <div class="cmd-row-repos">${n.repos.join(' · ')}</div>
+          <div class="cmd-row-title">${item.title}</div>
+          <div class="cmd-row-repos">${item.sub}</div>
         </div>
-        <span class="cmd-row-meta">${SHORT_LABELS[n.domainId]} · ${n.layerId}</span>
+        <span class="cmd-row-meta">${item.meta}</span>
       `;
-      row.onclick = () => { closeCmd(); jumpToNode(n.domainId, n.id); };
+      row.onclick = () => { closeCmd(); item.action(); };
       cmdListEl.appendChild(row);
     });
   }
 
   cmdTriggerEl.onclick = openCmd;
   heroSearchBtnEl.onclick = openCmd;
+  if (heroRoadmapBtnEl) heroRoadmapBtnEl.onclick = () => switchMode('roadmap', true);
+  if (heroCareersBtnEl) heroCareersBtnEl.onclick = () => switchMode('careers', true);
+  if (heroCanvasCtaEl) heroCanvasCtaEl.onclick = e => {
+    e.preventDefault();
+    switchDomain(state.domainId, true);
+  };
   cmdScrimEl.onclick = e => { if (e.target === cmdScrimEl) closeCmd(); };
   cmdInputEl.oninput = e => filterCmd(e.target.value);
-
-  // Subtle nav frost on scroll
-  window.addEventListener('scroll', () => {
-    topNavEl.classList.toggle('scrolled', window.scrollY > 24);
-  }, { passive: true });
-
-  // Recompute SVG wires on resize
-  if (typeof ResizeObserver !== 'undefined') {
-    new ResizeObserver(() => requestAnimationFrame(drawWires)).observe(blueprintGridEl);
-  }
-  window.addEventListener('resize', () => requestAnimationFrame(drawWires));
-
-  // Subtle desktop pointer parallax on the floating prism
-  if (heroVisualEl && window.matchMedia('(pointer: fine)').matches) {
-    document.getElementById('heroStage').addEventListener('mousemove', e => {
-      const rect = heroVisualEl.getBoundingClientRect();
-      const dx = ((e.clientX - (rect.left + rect.width / 2)) / window.innerWidth) * 14;
-      const dy = ((e.clientY - (rect.top + rect.height / 2)) / window.innerHeight) * 10;
-      heroVisualEl.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
-    }, { passive: true });
-  }
 
   // Keyboard shortcuts
   document.addEventListener('keydown', e => {
@@ -715,50 +1531,58 @@
         e.preventDefault();
         const hit = state.cmdMatches[state.cmdIndex];
         closeCmd();
-        jumpToNode(hit.domainId, hit.id);
+        hit.action();
       }
       return;
     }
 
     if (inInput) return;
 
-    if (e.key === '/') {
-      e.preventDefault();
-      openCmd();
-    } else if (e.key === 'Escape') {
+    if (e.key === '/') { e.preventDefault(); openCmd(); }
+    else if (e.key === 'Escape') {
       if (state.drawerOpen) closeDrawer();
-      else if (state.lensId !== 'all') { state.lensId = 'all'; renderWorkspace(); }
+      else if (canvasFrameEl.classList.contains('is-fullscreen')) toggleFullscreen();
+      else if (state.mode === 'atlas' && state.lensId !== 'all') { state.lensId = 'all'; renderWorkspace(false); }
     } else if (e.key.toLowerCase() === 't') {
-      const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+      const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
       applyTheme(next);
+    } else if (e.key.toLowerCase() === 'f') {
+      if (state.mode === 'atlas' && state.view === 'canvas') toggleFullscreen();
+    } else if (e.key === '0') {
+      if (state.mode === 'atlas' && state.view === 'canvas') fitToView(false);
+    } else if (e.key === '=' || e.key === '+') {
+      if (state.mode === 'atlas' && state.view === 'canvas') zoomBy(1.14);
+    } else if (e.key === '-') {
+      if (state.mode === 'atlas' && state.view === 'canvas') zoomBy(0.88);
     } else if (e.key >= '1' && e.key <= '6') {
       const idx = Number(e.key) - 1;
       if (DOMAINS[idx]) switchDomain(DOMAINS[idx].id, false);
+    } else if (e.key === '7') {
+      switchMode('roadmap', false);
+    } else if (e.key === '8') {
+      switchMode('careers', false);
     }
+  });
+
+  window.addEventListener('resize', () => {
+    if (state.view === 'canvas') renderMinimap();
   });
 
   window.addEventListener('hashchange', () => {
     parseHash();
     renderSectorNavs();
-    renderWorkspace();
+    renderWorkspace(true);
     renderDrawer();
   });
 
-  // Initialize
-  applyTheme(localStorage.getItem('ai-atlas-v3-theme') || 'dark');
+  // Init (Default: Vercel/Stripe Editorial Light unless user explicitly toggled)
+  applyTheme(localStorage.getItem('ai-atlas-v4-theme') || 'light');
   renderHeroMetrics();
   parseHash();
   renderSectorNavs();
-  renderWorkspace();
+  renderWorkspace(true);
   renderDrawer();
-  if (state.selectedId) {
-    window.addEventListener('load', () => {
-      const targetEl = blueprintGridEl.querySelector(`.arch-node[data-id="${state.selectedId}"]`);
-      if (targetEl) {
-        const y = targetEl.getBoundingClientRect().top + window.scrollY - Math.round(window.innerHeight * 0.34);
-        window.scrollTo(0, Math.max(0, y));
-      }
-      requestAnimationFrame(drawWires);
-    }, { once: true });
+  if (state.selectedId && state.view === 'canvas') {
+    requestAnimationFrame(() => centerOnNode(state.selectedId));
   }
 })();
