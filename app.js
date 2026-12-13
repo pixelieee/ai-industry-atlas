@@ -752,10 +752,13 @@
   renderWorkspace();
   renderDrawer();
   if (state.selectedId) {
-    requestAnimationFrame(() => {
+    window.addEventListener('load', () => {
       const targetEl = blueprintGridEl.querySelector(`.arch-node[data-id="${state.selectedId}"]`);
-      if (targetEl) targetEl.scrollIntoView({ behavior: 'instant', block: 'center' });
+      if (targetEl) {
+        const y = targetEl.getBoundingClientRect().top + window.scrollY - Math.round(window.innerHeight * 0.34);
+        window.scrollTo(0, Math.max(0, y));
+      }
       requestAnimationFrame(drawWires);
-    });
+    }, { once: true });
   }
 })();
