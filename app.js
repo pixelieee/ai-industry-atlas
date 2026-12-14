@@ -1,4 +1,4 @@
-// AI.ATLAS v4 — Infinite 2D Interactive Architecture Canvas (Pan / Zoom / Drag / Minimap / Export SVG & PNG / Verified Repo Links)
+// AI.ATLAS v4.3 — Full-page architecture, roadmap and careers
 (function () {
   const DATA = window.ATLAS_DATA;
   const GUIDE = window.ATLAS_GUIDE_DATA || null;
@@ -8,6 +8,7 @@
   const renderBrandMark = window.renderAtlasBrandMark || (() => '');
   const renderRepoGlyph = window.renderAtlasRepoGlyph || (() => '');
   const uiIcon = key => (ICONS.ui && ICONS.ui[key]) || '';
+  const stackedLayers = window.matchMedia('(max-width: 1024px)');
   const isMobileViewport = () => window.matchMedia('(max-width: 768px)').matches;
 
   // Global index & live stats
@@ -53,22 +54,12 @@
     harness: 'Agent Harness'
   };
 
-  // Layout geometry constants for the 2D Infinite Canvas
-  const RAIL_W = 196;
-  const PAD_X = 36;
-  const PAD_Y = 58;
-  const NODE_W = 318;
-  const NODE_H = 154;
-  const GAP_X = 28;
-  const GAP_Y = 56; // Generous space for smooth cubic-Bezier wires
-
   // State
   const state = {
     mode: 'atlas', // 'atlas' | 'roadmap' | 'careers'
     domainId: 'infra',
     lensId: 'all',
     eco: 'both',
-    view: isMobileViewport() ? 'matrix' : 'canvas',
     // Guide filter states
     rmSector: 'all',
     rmStage: 'all',
@@ -80,16 +71,7 @@
     drawerOpen: false,
     cmdOpen: false,
     cmdIndex: 0,
-    cmdMatches: [],
-    // 2D camera state
-    tx: 24,
-    ty: 20,
-    zoom: 0.85,
-    worldW: 1320,
-    worldH: 1400,
-    // Custom dragged node positions per domain: { [domainId]: { [nodeId]: {x, y} } }
-    customPos: {},
-    nodeRects: {} // current { [nodeId]: {x, y, w, h} }
+    cmdMatches: []
   };
 
   // DOM refs
@@ -102,20 +84,14 @@
   const sectorStripEl = document.getElementById('sectorStrip');
   const guideStripEl = document.getElementById('guideStrip');
   const wsTitleEl = document.getElementById('wsTitle');
-  const viewSwitchEl = document.getElementById('viewSwitch');
+  const controlsEl = document.querySelector('.ws-controls');
   const ecoSwitchEl = document.getElementById('ecoSwitch');
   const traceBarEl = document.getElementById('traceBar');
 
-  const canvasFrameEl = document.getElementById('canvasFrame');
-  const canvasViewportEl = document.getElementById('canvasViewport');
-  const canvasWorldEl = document.getElementById('canvasWorld');
-  const worldWiresEl = document.getElementById('worldWires');
-  const worldRailsEl = document.getElementById('worldRails');
-  const worldNodesEl = document.getElementById('worldNodes');
-  const zoomValEl = document.getElementById('zoomVal');
-  const minimapSvgEl = document.getElementById('minimapSvg');
-
-  const matrixShellEl = document.getElementById('matrixShell');
+  const archBoardEl = document.getElementById('archBoard');
+  const archStageEl = document.getElementById('archStage');
+  const archWiresEl = document.getElementById('archWires');
+  const archLayersEl = document.getElementById('archLayers');
   const roadmapShellEl = document.getElementById('roadmapShell');
   const careersShellEl = document.getElementById('careersShell');
   const detailDrawerEl = document.getElementById('detailDrawer');
@@ -128,8 +104,6 @@
   const cmdListEl = document.getElementById('cmdList');
   const toastEl = document.getElementById('toast');
   const mobileTabbarEl = document.getElementById('mobileTabbar');
-  const canvasHelpWrapEl = document.getElementById('canvasHelpWrap');
-  const canvasHelpBtnEl = document.getElementById('canvasHelpBtn');
 
   function getDomain() { return DOMAIN_BY_ID[state.domainId] || DOMAINS[0]; }
 
@@ -252,43 +226,32 @@
     if (location.hash !== target) history.replaceState(null, '', target);
   }
 
-  function parseHash() {
-    const raw = (location.hash || '').replace(/^#/, '').trim();
-    if (!raw || raw === 'workspace') return;
-    if (raw === 'roadmap' || raw.startsWith('roadmap/')) {
-      const sub = raw.split('/')[1];
+  function renderHash() {
+    const [page, sub] = location.hash.slice(1).split('/');
+    state.hoveredId = null;
+    state.selectedId = null;
+    state.drawerOpen = false;
+    if (page === 'roadmap') {
       state.mode = 'roadmap';
-      state.rmSector = sub && DOMAIN_BY_ID[sub] ? sub : 'all';
-      state.selectedId = null;
-      state.drawerOpen = false;
-      return;
-    }
-    if (raw === 'careers' || raw.startsWith('careers/')) {
-      const sub = raw.split('/')[1];
+      state.rmSector = DOMAIN_BY_ID[sub] ? sub : 'all';
+      state.rmStage = 'all';
+    } else if (page === 'careers') {
       state.mode = 'careers';
-      const validRole = GUIDE && GUIDE.careers.roleFamilies.some(r => r.id === sub);
-      state.careerRole = validRole ? sub : 'all';
-      if (validRole) {
-        state.careerTier = 'all';
-        state.careerRegion = 'all';
-      }
-      state.selectedId = null;
-      state.drawerOpen = false;
-      return;
-    }
-    const [dId, nId] = raw.split('/');
-    if (DOMAIN_BY_ID[dId]) {
+      state.careerRole = GUIDE?.careers.roleFamilies.some(r => r.id === sub) ? sub : 'all';
+      state.careerTier = 'all';
+      state.careerRegion = 'all';
+    } else {
       state.mode = 'atlas';
-      state.domainId = dId;
+      state.domainId = DOMAIN_BY_ID[page] ? page : DOMAINS[0].id;
       state.lensId = 'all';
-      if (nId && NODE_BY_KEY[`${dId}/${nId}`]) {
-        state.selectedId = nId;
+      state.eco = 'both';
+      const nodeId = page === 'infra' && sub === 'cuda-runtime' ? 'dev-nv' : sub;
+      if (NODE_BY_KEY[`${page}/${nodeId}`]) {
+        state.selectedId = nodeId;
         state.drawerOpen = true;
-      } else {
-        state.selectedId = null;
-        state.drawerOpen = false;
       }
     }
+    renderPage(!!page);
   }
 
   function syncMobileTabbar() {
@@ -331,7 +294,7 @@
       link.type = 'button';
       link.className = 'nav-link' + (isAct ? ' active' : '');
       link.innerHTML = `${uiIcon(d.id)}<span>${SHORT_LABELS[d.id] || d.short}</span>`;
-      link.onclick = () => switchDomain(d.id, true);
+      link.onclick = () => switchDomain(d.id);
       navSectorsEl.appendChild(link);
 
       const card = document.createElement('button');
@@ -341,7 +304,7 @@
         <span class="sec-meta"><span>${d.num}</span><span>${d.layersLabel}</span></span>
         <span class="sec-name">${uiIcon(d.id)}<span>${SHORT_LABELS[d.id] || d.short}</span></span>
       `;
-      card.onclick = () => switchDomain(d.id, true);
+      card.onclick = () => switchDomain(d.id);
       sectorStripEl.appendChild(card);
     });
 
@@ -363,7 +326,7 @@
         navBtn.type = 'button';
         navBtn.className = 'nav-link is-guide' + (isAct ? ' active' : '');
         navBtn.innerHTML = `${uiIcon(g.mode)}<span>${g.label}</span>`;
-        navBtn.onclick = () => switchMode(g.mode, true);
+        navBtn.onclick = () => switchMode(g.mode);
         navSectorsEl.appendChild(navBtn);
 
         if (guideStripEl) {
@@ -379,7 +342,7 @@
             </span>
             <span class="gs-arrow">${isAct ? '●' : '→'}</span>
           `;
-          stripBtn.onclick = () => switchMode(g.mode, true);
+          stripBtn.onclick = () => switchMode(g.mode);
           guideStripEl.appendChild(stripBtn);
         }
       });
@@ -391,8 +354,6 @@
   function renderToolbar() {
     if (state.mode === 'roadmap' && GUIDE) {
       wsTitleEl.textContent = GUIDE.roadmap.title;
-      viewSwitchEl.style.display = 'none';
-      ecoSwitchEl.style.display = 'none';
       traceBarEl.innerHTML = '';
 
       GUIDE.roadmap.stages.forEach(st => {
@@ -400,7 +361,7 @@
         btn.type = 'button';
         btn.className = 'trace-btn' + (state.rmStage === st.id ? ' active' : '');
         btn.textContent = st.label;
-        btn.onclick = () => { state.rmStage = st.id; renderWorkspace(false); };
+        btn.onclick = () => { state.rmStage = st.id; renderWorkspace(); };
         traceBarEl.appendChild(btn);
       });
 
@@ -414,7 +375,7 @@
         btn.type = 'button';
         btn.className = 'trace-btn' + (state.rmSector === sec.id ? ' active' : '');
         btn.textContent = sec.label;
-        btn.onclick = () => { state.rmSector = sec.id; syncHash(); renderWorkspace(false); };
+        btn.onclick = () => { state.rmSector = sec.id; syncHash(); renderWorkspace(); };
         traceBarEl.appendChild(btn);
       });
       return;
@@ -422,8 +383,6 @@
 
     if (state.mode === 'careers' && GUIDE) {
       wsTitleEl.textContent = GUIDE.careers.title;
-      viewSwitchEl.style.display = 'none';
-      ecoSwitchEl.style.display = 'none';
       traceBarEl.innerHTML = '';
 
       // Tier filters
@@ -432,7 +391,7 @@
         btn.type = 'button';
         btn.className = 'trace-btn' + (state.careerTier === tier.id ? ' active' : '');
         btn.textContent = tier.label;
-        btn.onclick = () => { state.careerTier = tier.id; renderWorkspace(false); };
+        btn.onclick = () => { state.careerTier = tier.id; renderWorkspace(); };
         traceBarEl.appendChild(btn);
       });
 
@@ -450,7 +409,7 @@
         btn.type = 'button';
         btn.className = 'trace-btn' + (state.careerRegion === reg.id ? ' active' : '');
         btn.textContent = reg.label;
-        btn.onclick = () => { state.careerRegion = reg.id; renderWorkspace(false); };
+        btn.onclick = () => { state.careerRegion = reg.id; renderWorkspace(); };
         traceBarEl.appendChild(btn);
       });
 
@@ -464,7 +423,7 @@
         btn.type = 'button';
         btn.className = 'trace-btn' + (state.careerRole === rf.id ? ' active' : '');
         btn.textContent = rf.label;
-        btn.onclick = () => { state.careerRole = rf.id; syncHash(); renderWorkspace(false); };
+        btn.onclick = () => { state.careerRole = rf.id; syncHash(); renderWorkspace(); };
         traceBarEl.appendChild(btn);
       });
       return;
@@ -472,11 +431,6 @@
 
     const d = getDomain();
     wsTitleEl.textContent = d.title;
-    viewSwitchEl.style.display = 'inline-flex';
-
-    viewSwitchEl.querySelectorAll('.seg-btn').forEach(b => {
-      b.classList.toggle('active', b.dataset.view === state.view);
-    });
 
     if (d.hasEcoFilter) {
       ecoSwitchEl.style.display = 'inline-flex';
@@ -496,392 +450,213 @@
       btn.textContent = l.label;
       btn.onclick = () => {
         state.lensId = l.id;
-        renderWorkspace(false);
+        renderWorkspace();
       };
       traceBarEl.appendChild(btn);
     });
   }
 
-  // Unique edges within current domain
-  function getDomainEdges(domain) {
-    const seen = new Set();
-    const edges = [];
-    const layerIdx = {};
-    domain.layers.forEach((l, idx) => l.nodes.forEach(n => { layerIdx[n.id] = idx; }));
+  function visibleLayers() {
+    return getDomain().layers.map(layer => ({
+      ...layer,
+      nodes: layer.nodes.filter(n => state.eco === 'both' || n.eco === 'cn' || n.eco === state.eco)
+    })).filter(layer => layer.nodes.length);
+  }
 
-    domain.layers.forEach(l => {
-      l.nodes.forEach(n => {
-        (n.links || []).forEach(ref => {
-          const target = resolveLink(domain.id, ref);
-          if (!target || target.domainId !== domain.id || target.id === n.id) return;
-          const a = layerIdx[n.id] <= layerIdx[target.id] ? n.id : target.id;
-          const b = a === n.id ? target.id : n.id;
-          const key = `${a}->${b}`;
-          if (seen.has(key)) return;
-          seen.add(key);
-          edges.push({ from: a, to: b, key });
-        });
+  // Order reciprocal links once, from top to bottom and left to right.
+  function domainEdges(layers) {
+    const nodes = layers.flatMap(layer => layer.nodes);
+    const order = new Map(nodes.map((n, i) => [n.id, i]));
+    const edges = new Map();
+    nodes.forEach(n => {
+      n.links.forEach(ref => {
+        const target = resolveLink(state.domainId, ref);
+        if (target?.domainId !== state.domainId || !order.has(target.id) || target.id === n.id) return;
+        const [from, to] = order.get(n.id) < order.get(target.id) ? [n.id, target.id] : [target.id, n.id];
+        edges.set(`${from}/${to}`, { from, to });
       });
     });
-    return edges;
+    return [...edges.values()];
   }
 
-  // Compute canonical 2D coordinates for all visible nodes in current domain
-  function compute2DLayout(domain) {
-    const rects = {};
-    const rails = [];
-    const custom = state.customPos[domain.id] || {};
-    let maxRowCount = 1;
+  let edges = [];
+  let wireFrame;
 
-    domain.layers.forEach(l => {
-      const vis = l.nodes.filter(n => !(state.eco === 'nv' && n.eco === 'hw') && !(state.eco === 'hw' && n.eco === 'nv'));
-      if (vis.length > maxRowCount) maxRowCount = vis.length;
-    });
-
-    const contentAreaW = Math.max(maxRowCount * NODE_W + (maxRowCount - 1) * GAP_X, 960);
-    const worldW = PAD_X + RAIL_W + contentAreaW + PAD_X;
-
-    let curY = PAD_Y;
-    domain.layers.forEach(l => {
-      const vis = l.nodes.filter(n => !(state.eco === 'nv' && n.eco === 'hw') && !(state.eco === 'hw' && n.eco === 'nv'));
-      rails.push({ id: l.id, name: l.name, desc: l.desc, y: curY, h: NODE_H + GAP_Y * 0.45, totalW: worldW - PAD_X * 2 });
-
-      const rowW = vis.length * NODE_W + Math.max(0, vis.length - 1) * GAP_X;
-      const startX = PAD_X + RAIL_W + Math.max(0, (contentAreaW - rowW) * 0.5);
-
-      vis.forEach((n, idx) => {
-        const defX = Math.round(startX + idx * (NODE_W + GAP_X));
-        const defY = Math.round(curY);
-        const pos = custom[n.id] || { x: defX, y: defY };
-        rects[n.id] = { x: pos.x, y: pos.y, w: NODE_W, h: NODE_H, node: n, layer: l };
-      });
-      curY += NODE_H + GAP_Y;
-    });
-
-    const worldH = curY - GAP_Y + PAD_Y * 1.4;
-    state.worldW = worldW;
-    state.worldH = worldH;
-    state.nodeRects = rects;
-    return { rects, rails, worldW, worldH };
-  }
-
-  // Apply 2D pan/zoom transform
-  function applyTransform() {
-    canvasWorldEl.style.transform = `translate3d(${state.tx.toFixed(1)}px, ${state.ty.toFixed(1)}px, 0) scale(${state.zoom.toFixed(4)})`;
-    // Sync subtle dot background with pan & zoom
-    const gridStep = Math.max(12, 24 * state.zoom);
-    canvasViewportEl.style.backgroundSize = `${gridStep.toFixed(1)}px ${gridStep.toFixed(1)}px`;
-    canvasViewportEl.style.backgroundPosition = `${(state.tx % gridStep).toFixed(1)}px ${(state.ty % gridStep).toFixed(1)}px`;
-    zoomValEl.textContent = `${Math.round(state.zoom * 100)}%`;
-    renderMinimap();
-  }
-
-  function fitToView(preferTop) {
-    const vp = canvasViewportEl.getBoundingClientRect();
-    if (!vp.width || !vp.height) return;
-    const scaleX = (vp.width - 48) / state.worldW;
-    const scaleY = (vp.height - 84) / state.worldH;
-    const fitZ = Math.min(scaleX, scaleY, 1.02);
-    // Keep legible zoom floor on tall 8-layer stacks (pan smoothly down)
-    state.zoom = Math.max(0.54, Math.min(1.05, preferTop ? Math.max(fitZ, Math.min(scaleX, 0.88)) : fitZ));
-    state.tx = Math.round((vp.width - state.worldW * state.zoom) * 0.5);
-    state.ty = preferTop ? 18 : Math.round(Math.max(18, (vp.height - state.worldH * state.zoom) * 0.45));
-    applyTransform();
-  }
-
-  function zoomBy(factor, clientX, clientY) {
-    const vp = canvasViewportEl.getBoundingClientRect();
-    const cx = clientX !== undefined ? clientX - vp.left : vp.width * 0.5;
-    const cy = clientY !== undefined ? clientY - vp.top : vp.height * 0.5;
-    const nextZ = Math.max(0.38, Math.min(1.85, state.zoom * factor));
-    const ratio = nextZ / state.zoom;
-    state.tx = cx - (cx - state.tx) * ratio;
-    state.ty = cy - (cy - state.ty) * ratio;
-    state.zoom = nextZ;
-    applyTransform();
-  }
-
-  // Render Infinite 2D Canvas
-  function renderCanvas(autoFit) {
-    const d = getDomain();
-    const { rects, rails, worldW, worldH } = compute2DLayout(d);
-
-    canvasWorldEl.style.width = `${worldW}px`;
-    canvasWorldEl.style.height = `${worldH}px`;
-    worldWiresEl.setAttribute('width', String(worldW));
-    worldWiresEl.setAttribute('height', String(worldH));
-    worldWiresEl.setAttribute('viewBox', `0 0 ${worldW} ${worldH}`);
-
-    // Render left layer rails (minimal: layer ID + layer name only)
-    worldRailsEl.innerHTML = rails.map(r => `
-      <div class="world-rail" style="left:${PAD_X}px;top:${r.y}px;width:${r.totalW}px;height:${NODE_H + 18}px;">
-        <div style="width:${RAIL_W - 18}px;">
-          <div class="world-rail-id">${r.id}</div>
-          <div class="world-rail-name">${r.name}</div>
+  function renderArchitecture() {
+    const layers = visibleLayers();
+    edges = domainEdges(layers);
+    state.hoveredId = null;
+    archWiresEl.replaceChildren();
+    archLayersEl.innerHTML = layers.map(layer => `
+      <section class="arch-layer">
+        <header class="arch-layer-rail">
+          <span class="arch-layer-id">${layer.id}</span>
+          <h3 class="arch-layer-name">${layer.name}</h3>
+          <span class="arch-layer-count">${layer.nodes.length} 模块</span>
+        </header>
+        <div class="arch-layer-nodes">
+          ${layer.nodes.map(n => `
+            <article class="arch-node" data-id="${n.id}" data-eco="${n.eco}" data-cross="${!!n.cross}">
+              <div class="node-head">
+                <button class="node-title" type="button" aria-controls="detailDrawer">${n.title}</button>
+                <span class="node-dot" title="${n.tag || ''}"></span>
+              </div>
+              <p class="node-summary">${n.sub}</p>
+              <div class="node-repos">${renderRepoHtml(n.repos, 'node')}</div>
+            </article>
+          `).join('')}
         </div>
-      </div>
+      </section>
     `).join('');
 
-    // Render draggable nodes
-    worldNodesEl.innerHTML = '';
-    Object.keys(rects).forEach(id => {
-      const box = rects[id];
-      const n = box.node;
-      const el = document.createElement('article');
-      el.className = 'flow-node';
-      el.dataset.id = n.id;
-      el.dataset.eco = n.eco || 'cn';
-      el.dataset.cross = n.cross ? 'true' : 'false';
-      el.style.left = `${box.x}px`;
-      el.style.top = `${box.y}px`;
-      el.style.width = `${box.w}px`;
-      el.style.minHeight = `${box.h}px`;
-
-      el.innerHTML = `
-        <div class="node-head">
-          <div class="node-title">${n.title}</div>
-          <span class="node-dot" title="${n.tag}"></span>
-        </div>
-        <p class="node-summary">${n.sub}</p>
-        <div class="node-repos">${renderRepoHtml(n.repos, 'node')}</div>
-      `;
-
-      // Hover intent
-      el.onmouseenter = () => {
-        if (state.hoveredId !== n.id) {
-          state.hoveredId = n.id;
-          updateNodeAndWireStates();
-        }
+    archLayersEl.querySelectorAll('.arch-node').forEach(el => {
+      el.onclick = event => {
+        if (!event.target.closest('a[data-repo-link]')) selectNode(el.dataset.id, true);
       };
-      el.onmouseleave = () => {
-        if (state.hoveredId === n.id) {
-          state.hoveredId = null;
-          updateNodeAndWireStates();
-        }
+      el.onpointerenter = event => {
+        if (event.pointerType === 'touch') return;
+        state.hoveredId = el.dataset.id;
+        updateNodeAndWireStates();
       };
-
-      // Node drag vs click (with 5px touch/drag tolerance)
-      el.addEventListener('pointerdown', e => {
-        if (e.target.closest('a[data-repo-link]')) return; // Let repo links open directly!
-        e.stopPropagation();
-        const startX = e.clientX;
-        const startY = e.clientY;
-        const origX = box.x;
-        const origY = box.y;
-        let moved = false;
-
-        el.setPointerCapture(e.pointerId);
-
-        const onMove = ev => {
-          const dx = ev.clientX - startX;
-          const dy = ev.clientY - startY;
-          if (!moved && Math.hypot(dx, dy) > 5) {
-            moved = true;
-            el.classList.add('is-dragging');
-          }
-          if (moved) {
-            box.x = Math.round(origX + dx / state.zoom);
-            box.y = Math.round(origY + dy / state.zoom);
-            el.style.left = `${box.x}px`;
-            el.style.top = `${box.y}px`;
-            if (!state.customPos[d.id]) state.customPos[d.id] = {};
-            state.customPos[d.id][n.id] = { x: box.x, y: box.y };
-            drawWorldWires();
-            renderMinimap();
-          }
-        };
-
-        const onUp = ev => {
-          el.removeEventListener('pointermove', onMove);
-          el.removeEventListener('pointerup', onUp);
-          el.removeEventListener('pointercancel', onUp);
-          el.classList.remove('is-dragging');
-          if (!moved) {
-            selectNode(n.id, true);
-          }
-        };
-
-        el.addEventListener('pointermove', onMove);
-        el.addEventListener('pointerup', onUp);
-        el.addEventListener('pointercancel', onUp);
-      });
-
-      worldNodesEl.appendChild(el);
+      el.onpointerleave = () => {
+        if (state.hoveredId !== el.dataset.id) return;
+        state.hoveredId = null;
+        updateNodeAndWireStates();
+      };
     });
-
     updateNodeAndWireStates();
-    if (autoFit) {
-      requestAnimationFrame(() => fitToView(true));
-    } else {
-      applyTransform();
-    }
+    scheduleWires();
   }
 
   function updateNodeAndWireStates() {
-    const d = getDomain();
-    const activeLens = d.lenses.find(l => l.id === state.lensId) || d.lenses[0];
-    const lensSet = activeLens.ids ? new Set(activeLens.ids) : null;
-    const focusId = state.hoveredId || state.selectedId;
-    const edges = getDomainEdges(d);
+    const focus = state.selectedId || state.hoveredId;
+    const lensIds = getDomain().lenses.find(l => l.id === state.lensId)?.ids;
+    const lens = !focus && lensIds ? new Set(lensIds) : null;
+    const linked = new Set();
+    const tracing = !!(focus || lens);
+    const highlighted = edges.map(({ from, to }) => {
+      if (from === focus) linked.add(to);
+      if (to === focus) linked.add(from);
+      return focus ? from === focus || to === focus : lens?.has(from) && lens.has(to);
+    });
 
-    const linkedSet = new Set();
-    if (focusId) {
-      edges.forEach(e => {
-        if (e.from === focusId) linkedSet.add(e.to);
-        if (e.to === focusId) linkedSet.add(e.from);
-      });
-    }
-
-    worldNodesEl.querySelectorAll('.flow-node').forEach(el => {
+    archLayersEl.querySelectorAll('.arch-node').forEach(el => {
       const id = el.dataset.id;
       el.classList.toggle('is-selected', id === state.selectedId);
-      el.classList.toggle('is-linked', id !== state.selectedId && linkedSet.has(id));
-      el.classList.toggle('is-trace', Boolean(lensSet && lensSet.has(id)));
-      const dimmed = lensSet
-        ? !lensSet.has(id)
-        : Boolean(focusId && id !== focusId && !linkedSet.has(id));
-      el.classList.toggle('is-dim', dimmed);
+      el.classList.toggle('is-linked', linked.has(id));
+      el.classList.toggle('is-trace', !!lens?.has(id));
+      el.classList.toggle('is-dim', focus ? id !== focus && !linked.has(id) : !!lens && !lens.has(id));
     });
 
-    drawWorldWires();
-    renderMinimap();
+    archWiresEl.classList.toggle('is-tracing', tracing);
+    archWiresEl.querySelectorAll('.wire-path').forEach((path, i) => {
+      const active = !!highlighted[i];
+      const hover = active && !state.selectedId && !!state.hoveredId;
+      path.classList.toggle('is-active', active);
+      path.classList.toggle('is-hover', hover);
+      path.classList.toggle('is-dim', tracing && !active);
+      path.setAttribute('marker-end', `url(#arrow-${hover ? 'hover' : active ? 'active' : 'idle'})`);
+    });
   }
 
-  function computeBezierEdge(a, b) {
-    const sameRow = Math.abs(a.y - b.y) < 42;
-    if (sameRow) {
-      const left = a.x < b.x ? a : b;
-      const right = a.x < b.x ? b : a;
-      const x1 = left.x + left.w;
-      const y1 = left.y + left.h * 0.5;
-      const x2 = right.x;
-      const y2 = right.y + right.h * 0.5;
-      const mx = (x1 + x2) * 0.5;
-      return { d: `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`, x1, y1, x2, y2 };
-    }
-    const top = a.y < b.y ? a : b;
-    const bot = a.y < b.y ? b : a;
-    const x1 = top.x + top.w * 0.5;
-    const y1 = top.y + top.h;
-    const x2 = bot.x + bot.w * 0.5;
-    const y2 = bot.y;
-    const dy = Math.max(28, (y2 - y1) * 0.48);
-    return { d: `M ${x1} ${y1} C ${x1} ${y1 + dy}, ${x2} ${y2 - dy}, ${x2} ${y2}`, x1, y1, x2, y2 };
+  function measureNodes() {
+    const stage = archStageEl.getBoundingClientRect();
+    const rects = {};
+    let row = -1;
+    let lastY = -1;
+    archLayersEl.querySelectorAll('.arch-node').forEach(el => {
+      const box = el.getBoundingClientRect();
+      const transform = getComputedStyle(el).transform;
+      const lift = transform === 'none' ? 0 : new DOMMatrix(transform).m42;
+      const y = box.top - stage.top - lift;
+      if (Math.abs(y - lastY) > 1) row++;
+      lastY = y;
+      rects[el.dataset.id] = { x: box.left - stage.left, y, w: box.width, h: box.height, row };
+    });
+    return { rects, width: stage.width, height: stage.height };
   }
 
-  function drawWorldWires() {
-    const d = getDomain();
-    const edges = getDomainEdges(d);
-    const rects = state.nodeRects;
-    const activeLens = d.lenses.find(l => l.id === state.lensId) || d.lenses[0];
-    const lensSet = activeLens.ids ? new Set(activeLens.ids) : null;
-    const focusId = state.hoveredId || state.selectedId;
-
-    const idle = [], active = [], pulses = [], ports = [];
-    edges.forEach(e => {
-      const a = rects[e.from], b = rects[e.to];
-      if (!a || !b) return;
-      const geom = computeBezierEdge(a, b);
-      const touchesFocus = focusId && (e.from === focusId || e.to === focusId);
-      const inLens = lensSet && lensSet.has(e.from) && lensSet.has(e.to);
-
-      if (touchesFocus || inLens) {
-        active.push(`<path class="wire-path ${touchesFocus ? 'is-active' : 'is-hover'}" d="${geom.d}" />`);
-        if (touchesFocus) {
-          pulses.push(`<path class="wire-pulse" d="${geom.d}" />`);
-          ports.push(`<circle class="wire-port" cx="${geom.x1}" cy="${geom.y1}" r="3.5" />`);
-          ports.push(`<circle class="wire-port" cx="${geom.x2}" cy="${geom.y2}" r="3.5" />`);
-        }
+  function computeEdgePath(a, b) {
+    let x1 = a.x + a.w / 2, y1 = a.y + a.h;
+    let x2 = b.x + b.w / 2, y2 = b.y;
+    let curve;
+    if (a.row === b.row) {
+      if (b.x - a.x - a.w > a.w) {
+        y1 = a.y;
+        const top = y1 - 16;
+        curve = `C ${x1} ${top} ${x1 + 16} ${top} ${x1 + 32} ${top}
+                 H ${x2 - 32} C ${x2 - 16} ${top} ${x2} ${top} ${x2} ${y2}`;
       } else {
-        idle.push(`<path class="wire-path ${(focusId || lensSet) ? 'is-dim' : ''}" d="${geom.d}" />`);
+        x1 = a.x + a.w;
+        x2 = b.x;
+        y1 = a.y + a.h / 2;
+        y2 = b.y + b.h / 2;
+        const mid = (x1 + x2) / 2;
+        curve = `C ${mid} ${y1} ${mid} ${y2} ${x2} ${y2}`;
       }
+    } else if (b.row > a.row + 1) {
+      // Carry long connections down the side gutter past intervening cards.
+      const side = x1 + x2 < a.left + a.right ? -1 : 1;
+      const lane = side < 0 ? a.left - 8 : a.right + 8;
+      const r = a.radius;
+      curve = `C ${x1} ${y1 + r} ${x1 + side * r} ${y1 + r} ${x1 + side * 2 * r} ${y1 + r}
+               H ${lane - side * r} Q ${lane} ${y1 + r} ${lane} ${y1 + 2 * r}
+               V ${y2 - 2 * r} Q ${lane} ${y2 - r} ${lane - side * r} ${y2 - r}
+               H ${x2 + side * 2 * r} C ${x2 + side * r} ${y2 - r} ${x2} ${y2 - r} ${x2} ${y2}`;
+    } else {
+      // Finish the bend before the centered rail on stacked tablet tiers.
+      const end = y2 - y1 > 64 ? y1 + 54 : y2;
+      const mid = (y1 + end) / 2;
+      curve = `C ${x1} ${mid} ${x2} ${mid} ${x2} ${end}`;
+      if (end < y2) curve += ` V ${y2}`;
+    }
+    return { d: `M ${x1} ${y1} ${curve}`, x1, y1, x2, y2 };
+  }
+
+  function routeEdges(rects, radius = 20) {
+    const boxes = Object.values(rects);
+    const left = Math.min(...boxes.map(b => b.x));
+    const right = Math.max(...boxes.map(b => b.x + b.w));
+    return edges.map(({ from, to }) => {
+      const a = rects[from], b = rects[to];
+      return { ...computeEdgePath({ ...a, left, right, radius }, b), backbone: b.row === a.row + 1 };
     });
-
-    worldWiresEl.innerHTML = idle.join('') + active.join('') + pulses.join('') + ports.join('');
   }
 
-  // Live Minimap rendering & click-to-pan
-  function renderMinimap() {
-    const mw = 180, mh = 124;
-    const scale = Math.min((mw - 12) / state.worldW, (mh - 12) / state.worldH);
-    const ox = (mw - state.worldW * scale) * 0.5;
-    const oy = (mh - state.worldH * scale) * 0.5;
-    const cs = getComputedStyle(document.documentElement);
-    const colNode = cs.getPropertyValue('--hairline-strong').trim() || '#94a3b8';
-    const colAccent = cs.getPropertyValue('--accent').trim() || '#0284c7';
-
-    const boxes = Object.keys(state.nodeRects).map(id => {
-      const b = state.nodeRects[id];
-      const fill = id === state.selectedId ? colAccent : colNode;
-      return `<rect x="${(ox + b.x * scale).toFixed(1)}" y="${(oy + b.y * scale).toFixed(1)}" width="${Math.max(4, b.w * scale).toFixed(1)}" height="${Math.max(3, b.h * scale).toFixed(1)}" rx="1.5" fill="${fill}" opacity="${id === state.selectedId ? 0.95 : 0.65}" />`;
-    }).join('');
-
-    const vp = canvasViewportEl.getBoundingClientRect();
-    let vpRect = '';
-    if (vp.width && vp.height) {
-      const vx = (-state.tx / state.zoom) * scale + ox;
-      const vy = (-state.ty / state.zoom) * scale + oy;
-      const vw = (vp.width / state.zoom) * scale;
-      const vh = (vp.height / state.zoom) * scale;
-      vpRect = `<rect x="${vx.toFixed(1)}" y="${vy.toFixed(1)}" width="${vw.toFixed(1)}" height="${vh.toFixed(1)}" fill="${colAccent}" fill-opacity="0.1" stroke="${colAccent}" stroke-width="1.2" rx="2" />`;
-    }
-    minimapSvgEl.innerHTML = boxes + vpRect;
-    minimapSvgEl._meta = { scale, ox, oy };
+  function arrowMarker(id, color) {
+    return `<marker id="arrow-${id}" viewBox="0 0 8 8" refX="${id === 'idle' ? 8 : 12}" refY="4"
+              markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0 0 L8 4 L0 8 L2 4 Z" fill="${color}"/>
+            </marker>`;
   }
 
-  minimapSvgEl.addEventListener('pointerdown', e => {
-    const panToMinimapPoint = ev => {
-      const m = minimapSvgEl._meta;
-      if (!m) return;
-      const r = minimapSvgEl.getBoundingClientRect();
-      const vp = canvasViewportEl.getBoundingClientRect();
-      const wx = ((ev.clientX - r.left) * (180 / r.width) - m.ox) / m.scale;
-      const wy = ((ev.clientY - r.top) * (124 / r.height) - m.oy) / m.scale;
-      state.tx = vp.width * 0.5 - wx * state.zoom;
-      state.ty = vp.height * 0.5 - wy * state.zoom;
-      applyTransform();
-    };
-    panToMinimapPoint(e);
-    const onMove = ev => panToMinimapPoint(ev);
-    const onUp = () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-    };
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-  });
-
-  // Canvas Background Pan & Wheel Zoom
-  canvasViewportEl.addEventListener('pointerdown', e => {
-    if (e.target.closest('.flow-node')) return;
-    canvasViewportEl.classList.add('is-panning');
-    const sx = e.clientX, sy = e.clientY;
-    const otx = state.tx, oty = state.ty;
-    canvasViewportEl.setPointerCapture(e.pointerId);
-
-    const onMove = ev => {
-      state.tx = otx + (ev.clientX - sx);
-      state.ty = oty + (ev.clientY - sy);
-      applyTransform();
-    };
-    const onUp = () => {
-      canvasViewportEl.classList.remove('is-panning');
-      canvasViewportEl.removeEventListener('pointermove', onMove);
-      canvasViewportEl.removeEventListener('pointerup', onUp);
-      canvasViewportEl.removeEventListener('pointercancel', onUp);
-    };
-    canvasViewportEl.addEventListener('pointermove', onMove);
-    canvasViewportEl.addEventListener('pointerup', onUp);
-    canvasViewportEl.addEventListener('pointercancel', onUp);
-  });
-
-  canvasViewportEl.addEventListener('wheel', e => {
-    if (e.ctrlKey || e.metaKey || canvasFrameEl.classList.contains('is-fullscreen')) {
-      e.preventDefault();
-      const factor = e.deltaY < 0 ? 1.09 : 0.92;
-      zoomBy(factor, e.clientX, e.clientY);
-    }
-  }, { passive: false });
+  function scheduleWires() {
+    cancelAnimationFrame(wireFrame);
+    wireFrame = requestAnimationFrame(() => {
+      if (archBoardEl.hidden || isMobileViewport()) {
+        archWiresEl.replaceChildren();
+        return;
+      }
+      const { rects, width, height } = measureNodes();
+      archWiresEl.setAttribute('viewBox', `0 0 ${width} ${height}`);
+      const markers = ['idle', 'hover', 'active'].map(id => arrowMarker(id, `var(--wire-${id})`));
+      const backbone = new Set();
+      const radius = stackedLayers.matches ? 8 : 20;
+      const paths = routeEdges(rects, radius).map(({ d, x1, y1, x2, y2, backbone: adjacent }) => {
+        const ambient = adjacent && !backbone.has(y1);
+        if (ambient) backbone.add(y1);
+        return `<g>
+          <path class="wire-path" d="${d}"/>
+          ${ambient ? `<path class="wire-pulse-ambient" d="${d}"/>` : ''}
+          <path class="wire-pulse" d="${d}"/>
+          <circle class="wire-port" cx="${x1}" cy="${y1}" r="3.5"/>
+          <circle class="wire-port" cx="${x2}" cy="${y2}" r="3.5"/>
+        </g>`;
+      });
+      archWiresEl.innerHTML = `<defs>${markers.join('')}</defs>${paths.join('')}`;
+      updateNodeAndWireStates();
+    });
+  }
 
   // ================= EXPORT STANDALONE SVG & 2x HIGH-DPI PNG =================
   function escXml(str) {
@@ -898,58 +673,84 @@
     const sec = isDark ? '#9aa4b5' : '#4b5563';
     const muted = isDark ? '#687386' : '#7c8594';
     const accent = isDark ? '#38bdf8' : '#0284c7';
-    const wireCol = isDark ? '#334155' : '#cbd5e1';
+    const wireCol = isDark ? '#64748b' : '#8191a6';
+    const layers = visibleLayers();
+    const layout = stackedLayers.matches ? null : measureNodes();
+    const width = layout?.width || 1320;
+    const w = Math.ceil(width) + 48;
+    const rects = {};
+    const bands = [], cards = [];
+    const font = 'Arial, Microsoft YaHei, sans-serif';
+    const context = document.createElement('canvas').getContext('2d');
 
-    const w = Math.ceil(state.worldW);
-    const h = Math.ceil(state.worldH + 54);
-    const edges = getDomainEdges(d);
-    const rects = state.nodeRects;
+    function wrap(text, maxWidth, size, weight) {
+      context.font = `${weight} ${size}px ${font}`;
+      const lines = [];
+      let line = '';
+      for (const token of text.match(/[a-zA-Z0-9._/-]+|./gu)) {
+        if (line && context.measureText(line + token).width > maxWidth) {
+          lines.push(line.trim());
+          line = '';
+        }
+        line += token;
+      }
+      lines.push(line.trim());
+      return lines;
+    }
 
-    const svgParts = [
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`,
-      `<rect width="${w}" height="${h}" fill="${bg}"/>`,
-      `<text x="36" y="34" font-family="Inter, -apple-system, PingFang SC, sans-serif" font-size="18" font-weight="700" fill="${ink}">AI.ATLAS · ${escXml(d.num)} ${escXml(d.title)}</text>`,
-      `<text x="${w - 36}" y="34" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="11" fill="${muted}">pixelieee.github.io/ai-industry-atlas</text>`,
-      `<g transform="translate(0, 44)">`
-    ];
+    function label(lines, x, y, size, weight, color) {
+      return lines.map((line, i) => `<text x="${x}" y="${y + i * 19}" font-size="${size}" font-weight="${weight}" fill="${color}">${escXml(line)}</text>`).join('');
+    }
 
-    // Wires
-    edges.forEach(e => {
-      const a = rects[e.from], b = rects[e.to];
-      if (!a || !b) return;
-      const g = computeBezierEdge(a, b);
-      svgParts.push(`<path d="${g.d}" fill="none" stroke="${wireCol}" stroke-width="1.5"/>`);
-    });
-
-    // Rails
-    let curY = PAD_Y;
-    d.layers.forEach(l => {
-      svgParts.push(`<text x="${PAD_X + 6}" y="${curY + 24}" font-family="JetBrains Mono, monospace" font-size="12" font-weight="600" fill="${accent}">${escXml(l.id)}</text>`);
-      svgParts.push(`<text x="${PAD_X + 6}" y="${curY + 46}" font-family="Inter, PingFang SC, sans-serif" font-size="13" font-weight="600" fill="${ink}">${escXml(l.name)}</text>`);
-      curY += NODE_H + GAP_Y;
-    });
-
-    // Nodes
-    Object.keys(rects).forEach(id => {
-      const b = rects[id];
-      const n = b.node;
-      const dotCol = n.cross ? '#f59e0b' : (n.eco === 'nv' ? '#10b981' : (n.eco === 'hw' ? '#f43f5e' : accent));
-      const reposLine = n.repos.slice(0, 4).join(' · ');
-      const subShort = n.sub.length > 42 ? n.sub.slice(0, 42) + '…' : n.sub;
-      svgParts.push(
-        `<g transform="translate(${b.x}, ${b.y})">`,
-        `<rect width="${b.w}" height="${b.h}" rx="10" fill="${cardBg}" stroke="${border}" stroke-width="1.2"/>`,
-        `<circle cx="${b.w - 18}" cy="22" r="4" fill="${dotCol}"/>`,
-        `<text x="16" y="28" font-family="Inter, PingFang SC, sans-serif" font-size="13.5" font-weight="600" fill="${ink}">${escXml(n.title.slice(0, 22))}</text>`,
-        `<text x="16" y="54" font-family="Inter, PingFang SC, sans-serif" font-size="11.5" fill="${sec}">${escXml(subShort.slice(0, 24))}</text>`,
-        `<text x="16" y="74" font-family="Inter, PingFang SC, sans-serif" font-size="11.5" fill="${sec}">${escXml(subShort.slice(24))}</text>`,
-        `<text x="16" y="${b.h - 18}" font-family="JetBrains Mono, monospace" font-size="10.5" fill="${accent}">${escXml(reposLine.slice(0, 42))}</text>`,
-        `</g>`
+    let y = 16;
+    layers.forEach((layer, row) => {
+      const fallbackWidth = (width - 216 - (layer.nodes.length - 1) * 16) / layer.nodes.length;
+      const items = layer.nodes.map((n, i) => {
+        const measured = layout?.rects[n.id];
+        const x = measured?.x ?? 199 + i * (fallbackWidth + 16);
+        const cardWidth = measured?.w ?? fallbackWidth;
+        const title = wrap(n.title, cardWidth - 40, 14, 700);
+        const summary = wrap(n.sub, cardWidth - 36, 12, 400);
+        const repos = wrap(n.repos.join(' · '), cardWidth - 36, 11, 400);
+        const height = 48 + 19 * (title.length + summary.length + repos.length);
+        return { n, x, cardWidth, title, summary, repos, height };
+      });
+      const height = Math.max(144, ...items.map(item => item.height));
+      bands.push(
+        `<rect x="1" y="${y - 14}" width="${width - 2}" height="${height + 28}" rx="12" fill="${cardBg}" fill-opacity=".45" stroke="${border}"/>`,
+        `<rect x="18" y="${y + 12}" width="36" height="23" rx="5" fill="#172338"/>`,
+        label([layer.id], 27, y + 28, 12, 700, '#ffffff'),
+        label(wrap(layer.name, 156, 14, 700), 18, y + 60, 14, 700, ink),
+        label([`${items.length} 模块`], 18, y + height - 12, 12, 400, sec)
       );
+      items.forEach(({ n, x, cardWidth, title, summary, repos }) => {
+        rects[n.id] = { x, y, w: cardWidth, h: height, row };
+        const mark = n.cross ? '#d97706' : n.eco === 'nv' ? '#059669' : n.eco === 'hw' ? '#e11d48' : accent;
+        cards.push(
+          `<g transform="translate(${x}, ${y})">`,
+          `<rect width="${cardWidth}" height="${height}" rx="10" fill="${cardBg}" stroke="${border}"/>`,
+          `<rect y="8" width="4" height="${height - 16}" rx="2" fill="${mark}"/>`,
+          label(title, 16, 26, 14, 700, ink),
+          label(summary, 16, 34 + 19 * title.length, 12, 400, sec),
+          label(repos, 16, height - 18 - 19 * (repos.length - 1), 11, 400, accent),
+          '</g>'
+        );
+      });
+      y += height + 64;
     });
 
-    svgParts.push(`</g></svg>`);
-    return { svg: svgParts.join('\n'), w, h };
+    const h = y + 36;
+    const wires = routeEdges(rects).map(edge =>
+      `<path d="${edge.d}" fill="none" stroke="${wireCol}" stroke-width="1.4" marker-end="url(#arrow-idle)"/>`
+    );
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="${font}">
+      <defs>${arrowMarker('idle', wireCol)}</defs>
+      <rect width="${w}" height="${h}" fill="${bg}"/>
+      ${label([`AI.ATLAS · ${d.num} ${d.title}`], 24, 36, 18, 700, ink)}
+      <text x="${w - 24}" y="36" text-anchor="end" font-size="11" fill="${muted}">pixelieee.github.io/ai-industry-atlas</text>
+      <g transform="translate(24, 60)">${bands.join('')}${wires.join('')}${cards.join('')}</g>
+    </svg>`;
+    return { svg, w, h };
   }
 
   function downloadBlob(blob, filename) {
@@ -971,6 +772,7 @@
 
   document.getElementById('exportPngBtn').onclick = () => {
     const { svg, w, h } = buildStandaloneSvgString();
+    const filename = `ai-atlas-${state.domainId}.png`;
     const img = new Image();
     const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -980,80 +782,21 @@
       canvas.width = w * scale;
       canvas.height = h * scale;
       const ctx = canvas.getContext('2d');
-      ctx.scale(scale, scale);
-      ctx.drawImage(img, 0, 0);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       URL.revokeObjectURL(url);
       canvas.toBlob(pngBlob => {
         if (pngBlob) {
-          downloadBlob(pngBlob, `ai-atlas-${state.domainId}.png`);
-          showToast(`已导出 2x 高清图 ai-atlas-${state.domainId}.png`);
-        }
+          downloadBlob(pngBlob, filename);
+          showToast(`已导出 2x 高清图 ${filename}`);
+        } else showToast('PNG 编码失败');
       }, 'image/png');
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      showToast('PNG 导出失败，无法加载架构图');
     };
     img.src = url;
   };
-
-  // HUD buttons
-  document.getElementById('zoomInBtn').onclick = () => zoomBy(1.16);
-  document.getElementById('zoomOutBtn').onclick = () => zoomBy(0.86);
-  document.getElementById('fitViewBtn').onclick = () => fitToView(false);
-  document.getElementById('resetLayoutBtn').onclick = () => {
-    delete state.customPos[state.domainId];
-    renderCanvas(true);
-    showToast('已重置节点布局');
-  };
-  document.getElementById('fullscreenBtn').onclick = toggleFullscreen;
-
-  function toggleFullscreen() {
-    const on = canvasFrameEl.classList.toggle('is-fullscreen');
-    document.getElementById('fullscreenBtn').textContent = on ? '退出' : '全屏';
-    requestAnimationFrame(() => fitToView(false));
-  }
-
-  // Responsive L7->L0 Layer Card Stream (Mobile default & Desktop spec view)
-  function renderMatrix() {
-    const d = getDomain();
-    const activeLens = d.lenses.find(l => l.id === state.lensId) || d.lenses[0];
-    const lensSet = activeLens.ids ? new Set(activeLens.ids) : null;
-
-    const groupsHtml = d.layers.map(l => {
-      const vis = l.nodes.filter(n => {
-        if (state.eco === 'nv' && n.eco === 'hw') return false;
-        if (state.eco === 'hw' && n.eco === 'nv') return false;
-        if (lensSet && !lensSet.has(n.id)) return false;
-        return true;
-      });
-      if (!vis.length) return '';
-      const cardsHtml = vis.map(n => `
-        <article class="layer-card${state.selectedId === n.id ? ' is-selected' : ''}" data-id="${n.id}" data-eco="${n.eco || 'cn'}" data-cross="${n.cross ? 'true' : 'false'}">
-          <div class="lc-head">
-            <div class="lc-title">${n.title}</div>
-            <span class="node-dot" title="${n.tag || ''}"></span>
-          </div>
-          <p class="lc-sub">${n.sub}</p>
-          <div class="lc-repos">${renderRepoHtml(n.repos, 'node')}</div>
-        </article>
-      `).join('');
-      return `
-        <section class="layer-group">
-          <div class="layer-group-head">
-            <span class="layer-code">${l.id}</span>
-            <span class="layer-name">${l.name}</span>
-          </div>
-          <div class="layer-cards">${cardsHtml}</div>
-        </section>
-      `;
-    }).join('');
-
-    matrixShellEl.innerHTML = `<div class="layer-stream">${groupsHtml}</div>`;
-
-    matrixShellEl.querySelectorAll('.layer-card').forEach(card => {
-      card.onclick = e => {
-        if (e.target.closest('a[data-repo-link]')) return;
-        selectNode(card.dataset.id, true);
-      };
-    });
-  }
 
   function renderNodeChipsHtml(nodeRefs) {
     if (!nodeRefs || !nodeRefs.length) return '';
@@ -1066,19 +809,19 @@
 
   function bindTriJumpHandlers(rootEl) {
     rootEl.querySelectorAll('[data-jump-domain]').forEach(btn => {
-      btn.onclick = () => switchDomain(btn.dataset.jumpDomain, true);
+      btn.onclick = () => switchDomain(btn.dataset.jumpDomain);
     });
     rootEl.querySelectorAll('[data-jump-node]').forEach(btn => {
       btn.onclick = () => {
         const [dId, nId] = btn.dataset.jumpNode.split('/');
-        jumpToNode(dId, nId, true);
+        jumpToNode(dId, nId);
       };
     });
     rootEl.querySelectorAll('[data-jump-roadmap]').forEach(btn => {
       btn.onclick = () => {
         state.rmSector = btn.dataset.jumpRoadmap || 'all';
         state.rmStage = 'all';
-        switchMode('roadmap', true);
+        switchMode('roadmap');
       };
     });
     rootEl.querySelectorAll('[data-jump-role]').forEach(btn => {
@@ -1086,7 +829,7 @@
         state.careerRole = btn.dataset.jumpRole || 'all';
         state.careerTier = 'all';
         state.careerRegion = 'all';
-        switchMode('careers', true);
+        switchMode('careers');
       };
     });
   }
@@ -1358,40 +1101,27 @@
     bindTriJumpHandlers(careersShellEl);
   }
 
-  function renderWorkspace(autoFit) {
+  function renderWorkspace() {
+    archBoardEl.hidden = state.mode !== 'atlas';
+    controlsEl.hidden = archBoardEl.hidden;
+    roadmapShellEl.hidden = state.mode !== 'roadmap';
+    careersShellEl.hidden = state.mode !== 'careers';
     renderToolbar();
-    if (state.mode === 'roadmap') {
-      canvasFrameEl.hidden = true;
-      matrixShellEl.hidden = true;
-      if (careersShellEl) careersShellEl.hidden = true;
-      if (roadmapShellEl) {
-        roadmapShellEl.hidden = false;
-        renderRoadmap();
-      }
-      return;
-    }
-    if (state.mode === 'careers') {
-      canvasFrameEl.hidden = true;
-      matrixShellEl.hidden = true;
-      if (roadmapShellEl) roadmapShellEl.hidden = true;
-      if (careersShellEl) {
-        careersShellEl.hidden = false;
-        renderCareers();
-      }
-      return;
-    }
+    if (state.mode === 'roadmap') renderRoadmap();
+    else if (state.mode === 'careers') renderCareers();
+    else renderArchitecture();
+  }
 
-    if (roadmapShellEl) roadmapShellEl.hidden = true;
-    if (careersShellEl) careersShellEl.hidden = true;
-    if (state.view === 'canvas') {
-      canvasFrameEl.hidden = false;
-      matrixShellEl.hidden = true;
-      renderCanvas(autoFit);
-    } else {
-      canvasFrameEl.hidden = true;
-      matrixShellEl.hidden = false;
-      renderMatrix();
-    }
+  function renderPage(scroll) {
+    renderSectorNavs();
+    renderWorkspace();
+    renderDrawer();
+    if (!scroll) return;
+    const target = state.selectedId
+      ? archLayersEl.querySelector('.is-selected')
+      : document.getElementById('workspace');
+    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+    target.scrollIntoView({ behavior, block: state.selectedId ? 'center' : 'start' });
   }
 
   // Slide-in Detail Drawer (with clickable GitHub/GitCode badges)
@@ -1508,19 +1238,10 @@
       });
     }
 
+    detailDrawerEl.scrollTop = 0;
     detailDrawerEl.classList.add('open');
     detailDrawerEl.setAttribute('aria-hidden', 'false');
     drawerScrimEl.classList.add('open');
-  }
-
-  function centerOnNode(nodeId) {
-    const box = state.nodeRects[nodeId];
-    const vp = canvasViewportEl.getBoundingClientRect();
-    if (!box || !vp.width) return;
-    state.zoom = Math.max(state.zoom, 0.85);
-    state.tx = Math.round(vp.width * 0.36 - (box.x + box.w * 0.5) * state.zoom);
-    state.ty = Math.round(vp.height * 0.5 - (box.y + box.h * 0.5) * state.zoom);
-    applyTransform();
   }
 
   function selectNode(nodeId, openPanel) {
@@ -1539,63 +1260,37 @@
     renderDrawer();
   }
 
-  function switchDomain(domainId, scrollToWs) {
+  function switchDomain(domainId) {
     if (!DOMAIN_BY_ID[domainId]) return;
-    state.mode = 'atlas';
     state.domainId = domainId;
     state.lensId = 'all';
-    state.selectedId = null;
-    state.hoveredId = null;
-    state.drawerOpen = false;
-    syncHash();
-    renderSectorNavs();
-    renderWorkspace(true);
-    renderDrawer();
-    if (scrollToWs) {
-      document.getElementById('workspace').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    switchMode('atlas');
   }
 
-  function switchMode(mode, scrollToWs) {
-    if (mode !== 'roadmap' && mode !== 'careers') return;
+  function switchMode(mode) {
     state.mode = mode;
     state.selectedId = null;
     state.hoveredId = null;
     state.drawerOpen = false;
     syncHash();
-    renderSectorNavs();
-    renderWorkspace(false);
-    renderDrawer();
-    if (scrollToWs) {
-      document.getElementById('workspace').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    renderPage(true);
   }
 
-  function jumpToNode(domainId, nodeId, scrollToWs) {
-    const changed = state.mode !== 'atlas' || state.domainId !== domainId;
+  function jumpToNode(domainId, nodeId) {
+    const node = NODE_BY_KEY[`${domainId}/${nodeId}`];
+    if (!node) return;
+    if (state.mode !== 'atlas' || state.domainId !== domainId) state.lensId = 'all';
+    if (node.eco !== 'cn' && node.eco !== state.eco) state.eco = 'both';
     state.mode = 'atlas';
     state.domainId = domainId;
-    if (changed) state.lensId = 'all';
     state.selectedId = nodeId;
     state.drawerOpen = true;
     syncHash();
-    renderSectorNavs();
-    renderWorkspace(changed);
-    renderDrawer();
-    if (scrollToWs) {
-      document.getElementById('workspace').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-    requestAnimationFrame(() => {
-      if (state.view === 'canvas') centerOnNode(nodeId);
-    });
+    renderPage(true);
   }
 
-  // View & Eco switches
-  viewSwitchEl.querySelectorAll('.seg-btn').forEach(b => {
-    b.onclick = () => { state.view = b.dataset.view; renderWorkspace(true); };
-  });
   ecoSwitchEl.querySelectorAll('.seg-btn').forEach(b => {
-    b.onclick = () => { state.eco = b.dataset.eco; renderWorkspace(true); };
+    b.onclick = () => { state.eco = b.dataset.eco; renderWorkspace(); };
   });
   drawerScrimEl.onclick = closeDrawer;
 
@@ -1604,7 +1299,6 @@
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('ai-atlas-v4-theme', theme);
     themeLabelEl.textContent = theme === 'dark' ? '极简白' : '曜石黑';
-    if (state.view === 'canvas') renderMinimap();
   }
   themeBtnEl.onclick = () => {
     const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
@@ -1632,7 +1326,7 @@
     });
   }
 
-  // Global Command Palette (Indexes all 90 Atlas Modules + Roadmap + Role Families + 19 Official Companies)
+  // Global Command Palette
   const SEARCH_ITEMS = ALL_NODES.map(n => ({
     kind: 'node',
     title: n.title,
@@ -1654,7 +1348,7 @@
           action: () => {
             state.rmSector = sec.domainId;
             state.rmStage = tr.stage;
-            switchMode('roadmap', true);
+            switchMode('roadmap');
           }
         });
       });
@@ -1670,7 +1364,7 @@
         action: () => {
           state.careerRole = rf.id;
           state.careerRegion = 'all';
-          switchMode('careers', true);
+          switchMode('careers');
         }
       });
     });
@@ -1687,7 +1381,7 @@
           state.careerTier = co.tier || 'all';
           state.careerRegion = co.region;
           state.careerRole = 'all';
-          switchMode('careers', true);
+          switchMode('careers');
         }
       });
     });
@@ -1735,32 +1429,19 @@
 
   cmdTriggerEl.onclick = openCmd;
   heroSearchBtnEl.onclick = openCmd;
-  if (heroRoadmapBtnEl) heroRoadmapBtnEl.onclick = () => switchMode('roadmap', true);
-  if (heroCareersBtnEl) heroCareersBtnEl.onclick = () => switchMode('careers', true);
+  if (heroRoadmapBtnEl) heroRoadmapBtnEl.onclick = () => switchMode('roadmap');
+  if (heroCareersBtnEl) heroCareersBtnEl.onclick = () => switchMode('careers');
   if (heroCanvasCtaEl) heroCanvasCtaEl.onclick = e => {
     e.preventDefault();
-    switchDomain(state.domainId, true);
+    switchDomain(state.domainId);
   };
-  if (canvasHelpBtnEl && canvasHelpWrapEl) {
-    canvasHelpBtnEl.onclick = e => {
-      e.stopPropagation();
-      const open = canvasHelpWrapEl.classList.toggle('open');
-      canvasHelpBtnEl.setAttribute('aria-expanded', String(open));
-    };
-    document.addEventListener('click', e => {
-      if (canvasHelpWrapEl.classList.contains('open') && !canvasHelpWrapEl.contains(e.target)) {
-        canvasHelpWrapEl.classList.remove('open');
-        canvasHelpBtnEl.setAttribute('aria-expanded', 'false');
-      }
-    });
-  }
   if (mobileTabbarEl) {
     mobileTabbarEl.querySelectorAll('.mtab-btn').forEach(btn => {
       btn.onclick = () => {
         const tab = btn.dataset.mtab;
         if (tab === 'search') { openCmd(); return; }
-        if (tab === 'atlas') { switchDomain(state.domainId, true); return; }
-        if (tab === 'roadmap' || tab === 'careers') { switchMode(tab, true); }
+        if (tab === 'atlas') { switchDomain(state.domainId); return; }
+        if (tab === 'roadmap' || tab === 'careers') { switchMode(tab); }
       };
     });
   }
@@ -1802,48 +1483,26 @@
     if (e.key === '/') { e.preventDefault(); openCmd(); }
     else if (e.key === 'Escape') {
       if (state.drawerOpen) closeDrawer();
-      else if (canvasFrameEl.classList.contains('is-fullscreen')) toggleFullscreen();
-      else if (state.mode === 'atlas' && state.lensId !== 'all') { state.lensId = 'all'; renderWorkspace(false); }
+      else if (state.mode === 'atlas' && state.lensId !== 'all') { state.lensId = 'all'; renderWorkspace(); }
     } else if (e.key.toLowerCase() === 't') {
       const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
       applyTheme(next);
-    } else if (e.key.toLowerCase() === 'f') {
-      if (state.mode === 'atlas' && state.view === 'canvas') toggleFullscreen();
-    } else if (e.key === '0') {
-      if (state.mode === 'atlas' && state.view === 'canvas') fitToView(false);
-    } else if (e.key === '=' || e.key === '+') {
-      if (state.mode === 'atlas' && state.view === 'canvas') zoomBy(1.14);
-    } else if (e.key === '-') {
-      if (state.mode === 'atlas' && state.view === 'canvas') zoomBy(0.88);
     } else if (e.key >= '1' && e.key <= '6') {
       const idx = Number(e.key) - 1;
-      if (DOMAINS[idx]) switchDomain(DOMAINS[idx].id, false);
+      if (DOMAINS[idx]) switchDomain(DOMAINS[idx].id);
     } else if (e.key === '7') {
-      switchMode('roadmap', false);
+      switchMode('roadmap');
     } else if (e.key === '8') {
-      switchMode('careers', false);
+      switchMode('careers');
     }
   });
 
-  window.addEventListener('resize', () => {
-    if (state.view === 'canvas') renderMinimap();
-  });
+  window.addEventListener('resize', scheduleWires);
+  new ResizeObserver(scheduleWires).observe(archStageEl);
+  document.fonts?.ready.then(scheduleWires);
+  window.addEventListener('hashchange', renderHash);
 
-  window.addEventListener('hashchange', () => {
-    parseHash();
-    renderSectorNavs();
-    renderWorkspace(true);
-    renderDrawer();
-  });
-
-  // Init (Default: Vercel/Stripe Editorial Light unless user explicitly toggled)
   applyTheme(localStorage.getItem('ai-atlas-v4-theme') || 'light');
   renderHeroMetrics();
-  parseHash();
-  renderSectorNavs();
-  renderWorkspace(true);
-  renderDrawer();
-  if (state.selectedId && state.view === 'canvas') {
-    requestAnimationFrame(() => centerOnNode(state.selectedId));
-  }
+  renderHash();
 })();

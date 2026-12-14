@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AI.ATLAS — AI 全产业链交互式系统架构图谱 · 入行指南 · 一线岗位全景</title>
-  <meta name="description" content="可缩放拖拽的 2D 无限架构拓扑画布、三阶段入行跃迁指南与国内外 19 家一线 AI 岗位全景图：覆盖 AI Infra（CUDA / 昇腾 CANN / 云原生）、数据工程、预训练、后训练 RL、评测与 Agent Harness，直达 150+ 真实 GitHub/GitCode 开源仓库并支持导出高清 SVG/PNG。" />
+  <meta name="description" content="全页交互式系统架构图谱、三阶段入行跃迁指南与国内外 42 家机构的 AI 岗位全景图：覆盖 AI Infra（CUDA / 昇腾 CANN / 云原生）、数据工程、预训练、后训练 RL、评测与 Agent Harness，直达 150+ 真实 GitHub/GitCode 开源仓库并支持导出高清 SVG/PNG。" />
   <link rel="icon" href="./favicon.ico?v=b1" sizes="48x48" />
   <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32x32.png?v=b1" />
   <link rel="icon" type="image/png" sizes="64x64" href="./assets/favicon.png?v=b1" />
@@ -56,7 +56,7 @@
         <h1 class="hero-title">AI 全产业链<br />系统架构图谱</h1>
         <p class="hero-lead">AI 全栈架构图谱，直连开源仓、路线与岗位。</p>
         <div class="hero-cta-row">
-          <a class="cta-primary" href="#workspace" id="heroCanvasCta">进入 2D 画布</a>
+          <a class="cta-primary" href="#workspace" id="heroCanvasCta">浏览架构图谱</a>
           <button type="button" class="cta-ghost" id="heroRoadmapBtn">入行指南</button>
           <button type="button" class="cta-ghost" id="heroCareersBtn">一线岗位</button>
           <button type="button" class="cta-ghost" id="heroSearchBtn">检索开源仓</button>
@@ -89,74 +89,34 @@
       <div class="ws-head">
         <h2 class="ws-title" id="wsTitle"></h2>
         <div class="ws-controls">
-          <div class="seg-control" id="viewSwitch" role="tablist" aria-label="视图模式">
-            <button type="button" class="seg-btn active" data-view="canvas" role="tab">2D 画布</button>
-            <button type="button" class="seg-btn" data-view="matrix" role="tab">层级卡片</button>
-          </div>
           <div class="seg-control" id="ecoSwitch" role="group" aria-label="芯片生态筛选">
             <button type="button" class="seg-btn active" data-eco="both">双生态</button>
             <button type="button" class="seg-btn" data-eco="nv">CUDA</button>
             <button type="button" class="seg-btn" data-eco="hw">昇腾 CANN</button>
           </div>
+          <button type="button" class="export-btn" id="exportSvgBtn" title="导出高清矢量 SVG">导出 SVG</button>
+          <button type="button" class="export-btn" id="exportPngBtn" title="导出 2x 高清 PNG">导出 PNG</button>
         </div>
       </div>
 
       <div class="trace-bar" id="traceBar"></div>
     </div>
 
-    <!-- INFINITE 2D INTERACTIVE CANVAS (REACT FLOW / ARCHIFY CLASS) -->
-    <div class="canvas-frame" id="canvasFrame">
-      <div class="canvas-viewport" id="canvasViewport">
-        <div class="canvas-world" id="canvasWorld">
-          <svg class="world-wires" id="worldWires" aria-hidden="true"></svg>
-          <div class="world-rails" id="worldRails"></div>
-          <div class="world-nodes" id="worldNodes"></div>
+    <section class="arch-board" id="archBoard" aria-label="系统架构图谱">
+      <div class="arch-legend-bar" id="archLegendBar">
+        <div class="arch-legend" aria-hidden="true">
+          <span class="legend-item"><i class="legend-dot" style="background:var(--mark-cuda)"></i>CUDA 生态</span>
+          <span class="legend-item"><i class="legend-dot" style="background:var(--mark-ascend)"></i>昇腾 CANN</span>
+          <span class="legend-item"><i class="legend-dot" style="background:var(--mark-cross)"></i>云原生 / 存储 / DB 交叉</span>
+          <span class="legend-item"><i class="legend-dot" style="background:var(--accent)"></i>通用核心模块</span>
         </div>
+        <span class="arch-hint">点击模块打开三向详情 · 悬停高亮上下游数据流</span>
       </div>
-
-      <!-- TOP-LEFT COLOR LEGEND -->
-      <div class="canvas-legend" aria-hidden="true">
-        <span class="legend-item"><i class="legend-dot" style="background:var(--mark-cuda)"></i>CUDA 生态</span>
-        <span class="legend-item"><i class="legend-dot" style="background:var(--mark-ascend)"></i>昇腾 CANN</span>
-        <span class="legend-item"><i class="legend-dot" style="background:var(--mark-cross)"></i>云原生 / 存储 / DB 交叉</span>
-        <span class="legend-item"><i class="legend-dot" style="background:var(--accent)"></i>通用核心模块</span>
+      <div class="arch-stage" id="archStage">
+        <svg class="arch-wires" id="archWires" aria-hidden="true"></svg>
+        <div class="arch-layers" id="archLayers"></div>
       </div>
-
-      <!-- TOP-RIGHT COMPACT HELP TRIGGER -->
-      <div class="canvas-help-wrap" id="canvasHelpWrap">
-        <button type="button" class="canvas-help-btn" id="canvasHelpBtn" aria-label="画布操作提示" aria-expanded="false" aria-controls="canvasHelpPop" title="画布操作">?</button>
-        <div class="canvas-help-pop" id="canvasHelpPop" role="tooltip">
-          <div><strong>平移</strong> 拖拽空白区</div>
-          <div><strong>缩放</strong> Ctrl+滚轮 / + − / 0</div>
-          <div><strong>节点</strong> 拖动重排 · 点击看联动</div>
-          <div><strong>仓库</strong> 点击芯片直达开源仓</div>
-        </div>
-      </div>
-
-      <!-- BOTTOM-LEFT CANVAS HUD (ZOOM / FIT / RESET / FULLSCREEN / EXPORT SVG & PNG) -->
-      <div class="canvas-hud" role="toolbar" aria-label="画布控制工具栏">
-        <div class="hud-group">
-          <button type="button" class="hud-btn" id="zoomOutBtn" title="缩小 (-)">−</button>
-          <span class="hud-zoom-val" id="zoomVal">100%</span>
-          <button type="button" class="hud-btn" id="zoomInBtn" title="放大 (+)">+</button>
-          <button type="button" class="hud-btn" id="fitViewBtn" title="适配全览 (0)">Fit</button>
-          <button type="button" class="hud-btn" id="resetLayoutBtn" title="重置节点位置">重置</button>
-          <button type="button" class="hud-btn" id="fullscreenBtn" title="全屏画布 (F)">全屏</button>
-        </div>
-        <div class="hud-group">
-          <button type="button" class="hud-btn hud-export" id="exportSvgBtn" title="导出高清矢量 SVG">导出 SVG</button>
-          <button type="button" class="hud-btn hud-export" id="exportPngBtn" title="导出 2x 高清 PNG">导出 PNG</button>
-        </div>
-      </div>
-
-      <!-- BOTTOM-RIGHT LIVE MINIMAP -->
-      <div class="minimap-shell" id="minimapShell" aria-label="架构缩略图导航">
-        <svg class="minimap-svg" id="minimapSvg" viewBox="0 0 180 124"></svg>
-      </div>
-    </div>
-
-    <!-- EDITORIAL SPEC MATRIX VIEW -->
-    <div class="matrix-shell" id="matrixShell" hidden></div>
+    </section>
 
     <!-- FLAGSHIP GUIDE VIEWS: ROADMAP & CAREERS -->
     <div class="guide-shell" id="roadmapShell" hidden></div>
@@ -188,7 +148,7 @@
   <footer class="site-footer">
     <div class="footer-inner">
       <span>AI.ATLAS · 2026 Interactive Systems Architecture, Roadmap &amp; Careers Reference</span>
-      <span class="footer-keys">1–6 切架构 · 7 入行指南 · 8 一线岗位 · / 或 ⌘K 检索 · 0 适配画布 · T 切主题</span>
+      <span class="footer-keys">1–6 切架构 · 7 入行指南 · 8 一线岗位 · / 或 ⌘K 检索 · T 切主题</span>
     </div>
   </footer>
 
