@@ -1290,7 +1290,26 @@
   }
 
   ecoSwitchEl.querySelectorAll('.seg-btn').forEach(b => {
-    b.onclick = () => { state.eco = b.dataset.eco; renderWorkspace(); };
+    b.onclick = () => {
+      state.eco = b.dataset.eco;
+      if (state.lensId !== 'all') {
+        const d = getDomain();
+        const activeLens = d.lenses.find(l => l.id === state.lensId);
+        if (activeLens && activeLens.ids) {
+          const visIds = new Set();
+          d.layers.forEach(l => l.nodes.forEach(n => {
+            if (!(state.eco === 'nv' && n.eco === 'hw') && !(state.eco === 'hw' && n.eco === 'nv')) visIds.add(n.id);
+          }));
+          const lensSet = new Set(activeLens.ids);
+          const connected = getDomainEdges(d).some(e => visIds.has(e.from) && visIds.has(e.to) && lensSet.has(e.from) && lensSet.has(e.to));
+          if (!connected) {
+            state.lensId = 'all';
+            showToast('已切换为全览链路以适配当前芯片生态');
+          }
+        }
+      }
+      renderWorkspace();
+    };
   });
   drawerScrimEl.onclick = closeDrawer;
 
@@ -1310,6 +1329,7 @@
   const monolithSpec = document.getElementById('monolithSpecular');
   if (monolithCard && window.matchMedia('(pointer: fine)').matches) {
     monolithCard.addEventListener('mousemove', e => {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       const r = monolithCard.getBoundingClientRect();
       const px = (e.clientX - r.left) / r.width;
       const py = (e.clientY - r.top) / r.height;
