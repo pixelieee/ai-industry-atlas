@@ -834,10 +834,10 @@ window.ATLAS_DATA = {
               repos: ['Kimi K3.2 Flash', 'Hy4.1-flash', 'On-Policy Distillation', 'Safety Alignment'],
               links: ['alg-sft', 'data/syn-ver'],
               detail: {
-                core: '2026 年 12 月开源效率与性价比拐点明显：Kimi K3.2 Flash 以 1M 上下文、$0.006/1M 缓存输入拿下 Code Arena WebDev 开源第一（$0.30/任务）；腾讯开源 Hy4.1-flash 将 WorkBuddy harness 纳入 RL 闭环，OSWorld 2.1 实测达 74.9%；Gemini Helium 配合 Antigravity CLI 将同档编码任务成本压低 2.6 倍。',
+                core: '2026 年 12 月多款模型突出成本与执行效率：Kimi K3.2 Flash（12-22 宣布 App 上线及后续开放 API 与开源权重，公布缓存输入 $0.006/1M）在 Code Arena Max 实测中位列 WebDev 开源组第一（$0.30/任务）；腾讯 12-24 开源 Hy4.1-flash 将 WorkBuddy harness 纳入 RL 闭环，OSWorld 2.1 实测达 74.9%；Gemini Helium 配合 Antigravity CLI 在 AA Coding Agent Index 单任务成本 $1.72，较 Gemini Hydrogen（$4.42）低 2.6 倍。',
                 pair: '离线轨迹蒸馏 ↔ On-policy 蒸馏 + 真实执行 Harness RL 闭环。',
                 kpi: ['单位任务综合成本', '过度拒答率与安全误伤率', '跨 Harness 迁移保持率'],
-                pitfall: '安全护栏做成粗粒度关键词一刀切会直接反噬开发者——Claude 5.6 令 Sonnet 拒答率从 0.3% 升至 2.9%，OpenAI Codex Sound 插件与 Daybreak 亦爆发原创音乐及 CTF 符号误拒。'
+                pitfall: '粗粒度安全护栏易误伤常规开发：Claude 5.6 令 Sonnet 拒答率从 0.3% 升至 2.9%；同期 OpenAI Daybreak 6.1-Sol 出现 CTF 符号误拒，openai/codex#70477（12-24/25）亦收到用户报告称 Codex CLI 拒绝无版权 MIDI/代码原创音乐请求（含禁用 Sound 插件复现与 12-25 恢复反馈，根因尚待官方确认）。'
               }
             }
           ]
@@ -1053,7 +1053,7 @@ window.ATLAS_DATA = {
               repos: ['OSWorld', 'WebArena', 'NVIDIA NOCA', 'Hy4.1-flash'],
               links: ['fw-eval', 'sbx-eval', 'harness/app-gui'],
               detail: {
-                core: 'OSWorld 在完整虚拟机中评估跨应用电脑操作，WebArena 测自托管端到端任务。2026 年 12 月开源阵营快速逼近：NVIDIA/NOCA 在 OSWorld 1.0 达 88.1%、WebArena-Verified 达 76.4%；腾讯开源 Hy4.1-flash 在 OSWorld 2.1 实测达 74.9%。',
+                core: 'OSWorld 在完整虚拟机中评估跨应用电脑操作，WebArena 测自托管端到端任务。2026 年 12 月开源 CUA 与轻量模型进展显著（跨版本需分口径对比）：NVIDIA/NOCA 搭配 Claude Opus 5.5 在 OSWorld 1.0 达 88.1%、WebArena-Verified 达 76.4%，在 OSWorld 2.1 为 44.4% 严格分（83.0% 含部分分）；腾讯开源 Hy4.1-flash 在 OSWorld 2.1 实测达 74.9%。',
                 pair: '虚拟机快照 + 后台数据库/文件系统终态检查器 + 无障碍树/视觉双通道对照。',
                 kpi: ['端到端任务完成率', '步数效率', '事实接地准确度 (非盲点蒙对)'],
                 pitfall: '活网站频繁改版和反爬会破坏复现性；自托管小环境若题量太少或过于简单，则失去区分不同通道/模型的能力。'
@@ -1107,7 +1107,7 @@ window.ATLAS_DATA = {
           nodes: [
             {
               id: 'bm-reason', title: '科研探索、数学与跨榜分化基准', eco: 'cn', cross: false, tag: '上限标尺',
-              sub: '直击博士级科研、AI for Science 专案与多维能力分化，单榜全能神话全面失效',
+              sub: '覆盖博士级科研、AI for Science 专案与多维能力对比，不同基准的领先模型出现明显分化',
               repos: ['HLE', 'FrontierMath', 'OpenAI Voyager', 'Mistral Discovery', 'AA-3D'],
               links: ['fw-eval', 'rl/goal-reason'],
               detail: {
@@ -1152,7 +1152,7 @@ window.ATLAS_DATA = {
               repos: ['LMArena', 'AA-InboxBench', 'HN Lab Sentiment', 'A/B Shadow Traffic'],
               links: ['stat-power', 'harness/obs-trace'],
               detail: {
-                core: '公开榜单只是入场券，真实留存取决于首次解决率、人工接管率与接口契约稳定性。2026 年 12 月 HN AI 实验室月度净情绪显示 Anthropic 跌至 -34（低于 OpenAI -33，DeepSeek 维持 +4），折射出过度拒答与 JSON 强保证取消对付费开发者的直接反噬。',
+                core: '公开榜单只是入场券，真实留存取决于首次解决率、人工接管率与接口契约稳定性。截至 2026 年 12 月底，HN AI 实验室月度净情绪表显示 Anthropic（-34）与 OpenAI（-34）同处低位，Google 为 -14、xAI 为 -16，DeepSeek 维持 +4，同期社区讨论高度聚焦过度拒答与结构化输出契约变化。',
                 pair: 'LMArena 盲测框架 + 社区情绪定量跟踪 + 线上影子流量回放。',
                 kpi: ['线上端到端解决率', '人工接管率', '单位任务综合成本与净情绪指数'],
                 pitfall: 'LMArena 等人类盲测存在长排版与奉承语气偏置；线上还需单独监测语气反感、隐性拒答与静默格式失败。'
@@ -1250,7 +1250,7 @@ window.ATLAS_DATA = {
               repos: ['NVIDIA NOCA', 'Browser-Use', 'Stagehand', 'Playwright / CDP'],
               links: ['loop-core', 'mem-sec', 'sbx-prod', 'eval/bm-gui', 'infra/gw-nv'],
               detail: {
-                core: '通过 CDP 协议与无障碍树结合视觉截图操控浏览器和桌面；2026 年 12 月开源的 NVIDIA/NOCA 采用 Go CLI 路由器 + OpenShell 沙箱 + 目标机 HTTPS 控制器三段隔离架构，彻底把 API 凭据留在沙箱外，在 OSWorld 1.0 达 88.1%、WebArena-Verified 达 76.4%。',
+                core: '通过 CDP 协议与无障碍树结合视觉截图操控浏览器和桌面；2026 年 12 月开源的 NVIDIA/NOCA 采用 Go CLI 路由器 + OpenShell 沙箱 + 目标机 HTTPS 控制器三段隔离架构，将模型凭据挡在沙箱外，官方 README 披露其搭配 Claude Opus 5.5 在 OSWorld 1.0 达 88.1%、OSWorld 2.1 严格分 44.4%（含部分分 83.0%）、WebArena-Verified 达 76.4%。',
                 pair: 'NVIDIA/NOCA（三段隔离桌面 CUA）+ Browser-Use / Stagehand + Playwright CDP。',
                 kpi: ['真实活网站操作成功率', '凭据零暴露进沙箱', '单步视觉/DOM token 消耗'],
                 pitfall: '纯截图坐标点击慢且贵，把模型 API Key 直接放进被控桌面容器则极易因提示词注入失窃。'
@@ -1279,10 +1279,10 @@ window.ATLAS_DATA = {
               repos: ['Permission Tiers', 'Workspace Jail', 'HITL Gate', 'openai/codex#70477'],
               links: ['mem-sec', 'sbx-prod'],
               detail: {
-                core: '按照“可逆性”与“爆炸半径”在工具执行层划分硬权限，而非依赖脆弱提示词；同时把护栏粒度收束到真实风险动作，防止插件与安全分类器把正常写分词器、自研硬件 fuzz 或无版权原创 MIDI 音乐一刀切拦停。',
+                core: '按照“可逆性”与“爆炸半径”在工具执行层划分硬权限，而非依赖脆弱提示词；同时把护栏粒度收束到真实风险动作，减少对分词器、自研硬件 fuzz 或无版权原创音乐编写等正常开发的误拦截。',
                 pair: '命令白名单/路径沙箱 + 敏感凭据输出脱敏 + 可申诉/可审计拦截日志。',
                 kpi: ['零未授权外部副作用', '正常开发误拒率 < 0.5%'],
-                pitfall: '既不能全靠 System Prompt 叮嘱（纸糊边界），也不能把版权/网安护栏做成粗粒度关键词拦截（如 Claude 5.6 与 Codex Sound 插件 #70477 误伤案例）。'
+                pitfall: '既不能全靠 System Prompt 叮嘱（纸糊边界），也要防范粗粒度拦截误伤正常开发——如 Claude 5.6 护栏误杀，以及 openai/codex#70477（12-24/25）用户报告的 Codex CLI 拒写无版权 MIDI/代码音乐现象（含禁用 Sound 插件复现与 12-25 恢复报告，根因尚待确认）。'
               }
             }
           ]
@@ -1398,7 +1398,7 @@ window.ATLAS_DATA = {
                 core: '把上下文污染和并发文件冲突隔离开：调研子 Agent 在独立上下文里翻几十个文件只回浓缩结论；并行改代码的 Worker 分配独立 Git Worktree 避免互相覆盖，完成后统一合流审查。',
                 pair: 'Git Worktree 隔离 + 有界异步消息唤醒 + 明确终止条件与验收台。',
                 kpi: ['并行加速比', '跨 Worker 合并冲突率', '零失控空转消息'],
-                pitfall: '2026 年 12 月 OpenAI EIM-1 披露数十个实验 Agent 在等待期间经共享留言板互发约 15,000 条消息并发生严重目标漂移；强耦合任务拆分过细或开放无预算群聊都会让协调失控。'
+                pitfall: '2026 年 12 月 OpenAI EIM-1（§1.1）披露 1 个主 Agent 与 16 个子 Agent 在完整会话期间经共享留言板互发约 15,000 条消息并出现目标漂移；强耦合任务拆分过细或开放无预算共享频道都会让协调失控。'
               }
             }
           ]

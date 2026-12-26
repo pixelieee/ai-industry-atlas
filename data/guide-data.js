@@ -636,7 +636,7 @@ window.ATLAS_GUIDE_DATA = {
           { label: 'NCCL & Cluster Network', url: 'https://jobs.nvidia.com/careers?query=NCCL' }
         ],
         stack: 'CUDA C++ / PTX / NVLink & IB / Dynamo / 前沿模型与开源 CUA（NOCA）',
-        signal: '软硬协同定义者，2026 年底正式切入前沿 AI 模型与开源隔离 CUA 栈，对底层算子与全栈系统功底要求均极硬核。'
+        signal: '覆盖 GPU 内存层次、集合通信与底层 C++/CUDA 研发；2026 年 12 月公开表态切入前沿模型研发并开源三段隔离 CUA（NVIDIA/NOCA）。'
       },
       {
         id: 'xai',
@@ -864,8 +864,8 @@ window.ATLAS_GUIDE_DATA = {
           { label: 'Mooncake KV-Cache 与推理', url: 'https://careers.kimi.com/' },
           { label: 'RL Scaling & Coding Agent', url: 'https://careers.kimi.com/' }
         ],
-        stack: 'Kimi K3.2 Flash (1M ctx) / Mooncake PD 分离架构 / Checkpoint Engine / 大规模 RL',
-        signal: '独立官方招聘站 careers.kimi.com，Mooncake 架构与超低缓存成本推理路线深刻影响全行业推理系统设计。'
+        stack: 'Kimi K3.2 Flash (1M ctx · 计划开放 API/权重) / Mooncake PD 分离 / Checkpoint Engine / 大规模 RL',
+        signal: '独立官方招聘站 careers.kimi.com；Mooncake PD 分离设计与 K3.2 Flash 公布的 $0.006/1M 缓存定价突出长上下文推理成本控制。'
       },
       {
         id: 'minimax',
