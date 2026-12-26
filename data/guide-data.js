@@ -625,18 +625,18 @@ window.ATLAS_GUIDE_DATA = {
         tier: 'tier1',
         region: 'overseas',
         name: 'NVIDIA',
-        hq: '全栈算力底座',
+        hq: '全栈算力与前沿模型底座',
         careersUrl: 'https://jobs.nvidia.com/careers',
-        roleIds: ['inference-kernel', 'infra-sre', 'pretrain-sys'],
-        nodeRefs: ['infra/op-nv', 'infra/gw-nv', 'infra/hw-nv'],
+        roleIds: ['inference-kernel', 'infra-sre', 'pretrain-sys', 'agent-harness'],
+        nodeRefs: ['infra/op-nv', 'infra/gw-nv', 'harness/app-gui'],
         tracks: [
           { label: 'CUDA / CUTLASS Kernel', url: 'https://jobs.nvidia.com/careers?query=CUDA' },
           { label: 'TensorRT-LLM / Dynamo', url: 'https://jobs.nvidia.com/careers?query=TensorRT-LLM' },
           { label: 'Megatron-LM / NeMo', url: 'https://jobs.nvidia.com/careers?query=Megatron' },
           { label: 'NCCL & Cluster Network', url: 'https://jobs.nvidia.com/careers?query=NCCL' }
         ],
-        stack: 'CUDA C++ / PTX / CuTe-DSL / NVLink & IB / TransformerEngine / FP8-FP4',
-        signal: '软硬协同定义者，对 GPU 内存层次、集合通信与底层 C++/CUDA 功底要求最硬核。'
+        stack: 'CUDA C++ / PTX / NVLink & IB / Dynamo / 前沿模型与开源 CUA（NOCA）',
+        signal: '软硬协同定义者，2026 年底正式切入前沿 AI 模型与开源隔离 CUA 栈，对底层算子与全栈系统功底要求均极硬核。'
       },
       {
         id: 'xai',
@@ -847,8 +847,8 @@ window.ATLAS_GUIDE_DATA = {
           { label: 'AutoGLM（GUI / Browser Agent）', url: 'https://zhipu-ai.jobs.feishu.cn/' },
           { label: '校招与实习通道', url: 'https://lslfd0slxc.jobs.feishu.cn/zhipucampus' }
         ],
-        stack: 'GLM 全系列 / slime 高性能 RL 框架 / AutoGLM GUI Agent / 大规模评测',
-        signal: '官方飞书招聘门户直投，在开源 RL 框架（slime）与端到端 GUI Agent 持续高频产出。'
+        stack: 'GLM-5.4 Loop Transformer 开源权重 / slime 高性能 RL 框架 / AutoGLM GUI Agent',
+        signal: '官方飞书招聘门户直投，2026 年底开源首个 Loop Transformer 旗舰 GLM-5.4 并在 slime 与 GUI Agent 持续高频产出。'
       },
       {
         id: 'kimi',
@@ -864,8 +864,8 @@ window.ATLAS_GUIDE_DATA = {
           { label: 'Mooncake KV-Cache 与推理', url: 'https://careers.kimi.com/' },
           { label: 'RL Scaling & Coding Agent', url: 'https://careers.kimi.com/' }
         ],
-        stack: 'Mooncake PD 分离架构 / Checkpoint Engine / Muon 优化器 / 大规模 RL',
-        signal: '独立官方招聘站 careers.kimi.com，Mooncake 架构深刻影响全行业推理系统设计。'
+        stack: 'Kimi K3.2 Flash (1M ctx) / Mooncake PD 分离架构 / Checkpoint Engine / 大规模 RL',
+        signal: '独立官方招聘站 careers.kimi.com，Mooncake 架构与超低缓存成本推理路线深刻影响全行业推理系统设计。'
       },
       {
         id: 'minimax',
@@ -935,8 +935,8 @@ window.ATLAS_GUIDE_DATA = {
           { label: 'Inference & Distributed Infra', url: 'https://mistral.ai/careers/' },
           { label: 'Applied AI & Coding Agents', url: 'https://mistral.ai/careers/' }
         ],
-        stack: '高效率 MoE / vLLM 深度协作 / 分布式训练 / 巴黎 & 帕洛阿尔托 & 伦敦',
-        signal: '极精干高密度研究工程团队，效率导向，覆盖欧洲与硅谷核心岗位。'
+        stack: '高效率 MoE / Mistral Discovery 科研 AI / vLLM 深度协作 / 分布式训练',
+        signal: '极精干高密度研究工程团队，效率导向，2026 年底同步布局面向科研人员的 Mistral Discovery。'
       },
       {
         id: 'perplexity',
