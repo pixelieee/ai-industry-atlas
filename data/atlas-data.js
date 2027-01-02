@@ -150,11 +150,11 @@ window.ATLAS_DATA = {
           nodes: [
             {
               id: 'kv-tier', title: 'KV-Cache 多级卸载与零拷贝传输', eco: 'cn', cross: true, tag: '★ 磁盘/缓存',
-              sub: 'HBM → DRAM → 本地 NVMe SSD 多级缓存池，解决长上下文与多轮 Agent 显存墙',
-              repos: ['Mooncake', 'LMCache', 'NIXL'],
+              sub: 'HBM → DRAM → 本地 NVMe SSD 多级缓存池与跨层共享压缩，突破长上下文与多轮 Agent 显存墙',
+              repos: ['Mooncake', 'LMCache', 'NIXL', 'SGLang Unified Memory', 'The 2KB Token'],
               links: ['gw-cn', 'inf-nv', 'inf-hw-os', 'hw-disk'],
               detail: {
-                core: '将重复前缀的 KV-Cache 从昂贵的 GPU/NPU 显存卸载到主机内存和 NVMe SSD，或通过 RDMA 在 PD 节点间零拷贝迁移，大幅降低多轮 Agent 与 RAG 场景的 TTFT 与算力成本。',
+                core: '将重复前缀的 KV-Cache 从昂贵的 GPU/NPU 显存卸载到主机内存和 NVMe SSD，或通过 RDMA 零拷贝迁移。2026 年 12 月下旬再现两项突破：SGLang Unified Memory 将混合注意力编程 Agent 并发提升 4.7 倍；The 2KB Token（arXiv:2612.40502）借 64–72 倍跨层共享 int4 KV 与融合 Triton 核，单张 24GB L4 即可并发 64 条 32k 序列（超 2M token）；同期 MiniMax M4 结合 MSA2 4 倍 KV 压缩与 MFlashKV 在 GB300 NVL72 跑出 960 并发 P90 136–152.8 tok/s/user。',
                 pair: '硬件中立架构：NIXL 偏 NVIDIA 侧高速传输栈，Mooncake / LMCache 已被 vLLM、SGLang 及昇腾推理生态广泛对接。',
                 kpi: ['跨级 KV 命中率', 'SSD 顺序预取带宽利用率', 'NVMe 写放大系数 (WAF)'],
                 pitfall: '【磁盘调度 + 数据库缓存引擎强交叉】核心难点是前缀淘汰算法（类似 DB Buffer Pool）、块对齐防 SSD 写放大、io_uring / Direct IO / GDS 榨干盘带宽。'
@@ -285,11 +285,11 @@ window.ATLAS_DATA = {
             },
             {
               id: 'sandbox-pool', title: '云原生 Agent 隔离沙箱与快照池', eco: 'cn', cross: true, tag: '★ K8s/沙箱',
-              sub: '毫秒级拉起安全隔离终端/浏览器环境，支撑线上 Agent 与大规模 RL Rollout',
-              repos: ['Firecracker', 'Kata Containers', 'gVisor', 'CRIU', 'E2B / Modal / Daytona'],
+              sub: '毫秒级拉起安全隔离终端/浏览器环境，并探索 WASM 真 Linux 微沙箱支撑轻量无依赖执行',
+              repos: ['Firecracker', 'Kata Containers', 'gVisor', 'CRIU', 'E2B / Modal / Daytona', 'unkernel-rs'],
               links: ['trn-nv', 'hw-disk', 'rl/sbx-roll', 'eval/sbx-eval', 'harness/sbx-prod'],
               detail: {
-                core: '当 Coding Agent / Browser Use 执行不可信代码或操作浏览器时，必须隔离宿主内核并支持并发数千个环境秒级启停与状态回滚；靠微虚拟机、预热容器池与内存/文件系统快照实现。',
+                core: '当 Coding Agent / Browser Use 执行不可信代码或操作浏览器时，必须隔离宿主内核并支持并发数千个环境秒级启停与状态回滚；除微虚拟机与预热容器池外，2026 年 12 月末出现的 unkernel-rs 将真实 Linux 7.x 编译进 WASM，展示跨平台超轻量微 VM 隔离新路径。',
                 pair: '跨芯片通用，运行在 CPU/混合云原生节点池上，与 GPU/NPU 推理节点协同工作。',
                 kpi: ['沙箱冷启动 P99 < 300ms', '单宿主机并发容器/浏览器密度', '零内核逃逸与僵尸进程零累积'],
                 pitfall: '【云原生 + 磁盘快照 + Browser Use 黄金交汇点】涉及 OverlayFS/写时复制磁盘调度、网络隔离、容器冷启动优化与高密度资源超卖。'
@@ -604,11 +604,11 @@ window.ATLAS_DATA = {
           nodes: [
             {
               id: 'arch-moe', title: '细粒度 MoE 与共享专家架构', eco: 'cn', cross: false, tag: '主流范式',
-              sub: '总参数百 B–T 级、单 token 仅激活 20B–40B，兼顾知识容量与极低推理 FLOPs',
-              repos: ['Fine-Grained MoE', 'Shared Experts', 'Aux-Loss-Free Routing'],
+              sub: '总参数迈向 2.7T 级、激活比压至 50 倍稀疏，并延伸至全双工端侧小 MoE',
+              repos: ['Fine-Grained MoE', 'MiniMax M4', 'River-1-Base', 'Ling-3.3-flash', 'MiniCPM-o 5.5'],
               links: ['par-5d', 'ovl-pipe', 'ovl-comm'],
               detail: {
-                core: '以 DeepSeek-V3/V4 与新一代开源旗舰为代表：将 FFN 切分为大量细粒度专家 + 共享专家，通过动态偏置取代辅助损失，防止路由坍塌且不损模型主目标。',
+                core: '以 DeepSeek-V3/V4 与 2026 年底新一批 MoE 为代表：MiniMax M4 达 2.74T/66B 激活；River-1-Base 由 4 人团队 60 天在 2,304×GB300 上以 57.3% MFU / 97.7% goodput 开源 2.66T-A52.8B（50.4 倍稀疏、1M 上下文、约 $7.5M）底座；蚂蚁 MIT 开源 560B/25B 原生多模态 Ling-3.3-flash（32 图 TTFT 降 50.9%）；OpenBMB 开源 35B-A3B 全双工 MiniCPM-o 5.5（LES 2.0 显存降 82% 至 7.58 GiB）。',
                 pair: 'Megatron-Core MoE 模块与 MindSpeed-LLM 均已原生支持细粒度 MoE。',
                 kpi: ['专家路由均衡度 (Max/Avg 负载比)', '激活参数量与知识密度比'],
                 pitfall: 'MoE 虽省计算但极大增加跨节点 All-to-All 通信压力，若节点间带宽不够会导致算力利用率暴跌。'
@@ -616,11 +616,11 @@ window.ATLAS_DATA = {
             },
             {
               id: 'arch-attn', title: 'MLA / Loop Transformer 与端侧压缩', eco: 'cn', cross: false, tag: '降本关键',
-              sub: 'MLA 压缩 KV + 稀疏注意力（DSA）+ MTP，并向 Loop 权重共享与端侧极限压缩演进',
-              repos: ['MLA', 'Sparse Attention (DSA)', 'MTP', 'zai-org/GLM-5.4', 'Neutrino-2'],
+              sub: 'Loop Transformer 切入万亿旗舰主力架构，并与后训练循环改造、轻量路由和端侧压缩合流',
+              repos: ['MLA', 'Grok 5 Beta', 'zai-org/GLM-5.4', 'ReDAPT', 'MOBIUS-1 Flash', 'Neutrino-2'],
               links: ['prec-fuse', 'infra/op-nv', 'infra/op-hw-recipe'],
               detail: {
-                core: 'MLA 把 KV-Cache 显存砍掉一个量级，稀疏注意力抑制超长序列开销；2026 年 12 月 Loop 架构与端侧压缩集中落地——智谱开源首个 Loop Transformer 旗舰 zai-org/GLM-5.4（首日支持 vLLM/SGLang），Fermion Research 的 Neutrino-2 把 26.4B Looped 推理模型压缩 11 倍至 4.8 GB，在 16GB MacBook Air 跑出超 100 tok/s。',
+                core: 'MLA 把 KV-Cache 显存砍掉一个量级；2026 年 12 月末 Looped Transformer 全面进入主力：SpaceX Super Intelligence 于 12 月 31 日发布 1.8T Looped 旗舰 Grok 5 Beta（22 万卡 11 天训完 100T token，AA 智商指数 60）；智谱开源 zai-org/GLM-5.4；ReDAPT（arXiv:2612.44397）把非循环推理模型两阶段转为 3-pass Looped（代码 +19.3 pp / 工具 +17.1 pp）；9B 开源 Loop 路由器 MOBIUS-1 Flash 70ms 决策达 Decision Bench 93.1%；Neutrino-2 将 26.4B Looped 压至 4.8 GB。',
                 pair: '依赖底层 FlashMLA / cann-recipes-infer 与 vLLM/SGLang 融合算子核释放真卡性能。',
                 kpi: ['每层每 token KV 字节数', '128K 长序列注意力耗时占比', '压缩后精度保留率与端侧 tok/s'],
                 pitfall: '架构创新若缺乏配套融合算子（如早期 MLA 与稀疏索引核），在真卡上反而不如成熟 GQA 跑得快。'
@@ -829,12 +829,12 @@ window.ATLAS_DATA = {
               }
             },
             {
-              id: 'goal-distill', title: '高效开源编码 / CUA 强化与安全对齐', eco: 'cn', cross: false, tag: '降本落地',
-              sub: '轨迹蒸馏结合 Harness RL 压低推理与 CUA 成本，兼顾合规收益与防过度拒答平衡',
-              repos: ['Kimi K3.2 Flash', 'Hy4.1-flash', 'On-Policy Distillation', 'Safety Alignment'],
+              id: 'goal-distill', title: '高效开源编码 / 多模态强化与代码演化', eco: 'cn', cross: false, tag: '降本落地',
+              sub: '轨迹蒸馏与多模态生成提效并行，零神经网络纯代码演化与全自举语言拓宽执行边界',
+              repos: ['Kimi K3.2 Flash', 'Hy4.1-flash', 'Qwen-Image-3.5', 'Qwen-Audio-4-TTS', 'Beating Neural Nets with Code', 'yetone/ichor'],
               links: ['alg-sft', 'data/syn-ver'],
               detail: {
-                core: '2026 年 12 月多款模型突出成本与执行效率：Kimi K3.2 Flash（12-22 宣布 App 上线及后续开放 API 与开源权重，公布缓存输入 $0.006/1M）在 Code Arena Max 实测中位列 WebDev 开源组第一（$0.30/任务）；腾讯 12-24 开源 Hy4.1-flash 将 WorkBuddy harness 纳入 RL 闭环，OSWorld 2.1 实测达 74.9%；Gemini Helium 配合 Antigravity CLI 在 AA Coding Agent Index 单任务成本 $1.72，较 Gemini Hydrogen（$4.42）低 2.6 倍。',
+                core: '2026 年 12 月下旬多条路线齐头并进：编码与 CUA 侧，Kimi K3.2 Flash 位列 Code Arena WebDev 开源第一，Hy4.1-flash 纳入 WorkBuddy harness RL 达 OSWorld 2.1 74.9%；图像与语音侧，Qwen-Image-3.5 实现 100+ 轮像素一致与原生 RGBA（Arena 编辑 1481）、Qwen-Audio-4-TTS 拿下双英文语音榜第一；代码演化侧，Beating Neural Nets with Code 以零神经网络纯代码在 ImageNet-1K 达 66.0%（超 AlexNet），yetone/ichor 实现零外部语言全自举系统级编程语言且 Stage-1/Stage-2 字节一致。',
                 pair: '离线轨迹蒸馏 ↔ On-policy 蒸馏 + 真实执行 Harness RL 闭环。',
                 kpi: ['单位任务综合成本', '过度拒答率与安全误伤率', '跨 Harness 迁移保持率'],
                 pitfall: '粗粒度安全护栏易误伤常规开发：Claude 5.6 令 Sonnet 拒答率从 0.3% 升至 2.9%；同期 OpenAI Daybreak 6.1-Sol 出现 CTF 符号误拒，openai/codex#70477（12-24/25）亦收到用户报告称 Codex CLI 拒绝无版权 MIDI/代码原创音乐请求（含禁用 Sound 插件复现与 12-25 恢复反馈，根因尚待官方确认）。'
@@ -1019,12 +1019,12 @@ window.ATLAS_DATA = {
           id: 'L6', name: '统计严谨性与防污染审计', desc: '决定评测结论是否可信 · 剥离刷榜水分',
           nodes: [
             {
-              id: 'stat-power', title: '统计检验力、聚类误差与防饱和设计', eco: 'cn', cross: false, tag: '科学底线',
-              sub: '用 Power Analysis 算最低有效题量，按基础题聚类算置信区间，剥离全对/全错无效题',
-              repos: ['Power Analysis', 'Clustered Bootstrap CI', 'Pass@k / Pass^k', 'Anti-Ceiling'],
+              id: 'stat-power', title: '统计检验力、评分器审计与防饱和设计', eco: 'cn', cross: false, tag: '科学底线',
+              sub: '用 Power Analysis 算最低题量、审计官方评分器误差，并以独立隐藏验收压倒自写测试',
+              repos: ['Power Analysis', 'The Goodhart mirage', 'AgenticOps', 'Pass@k / Pass^k'],
               links: ['bm-gui', 'bm-tool', 'stat-contam'],
               detail: {
-                core: '小样本或同题多次重跑极易算出假显著结果；严肃评测必须明确独立基础题样本量 N、报告置信区间，并用 Pass^k 衡量 Agent 在生产中的连续可靠性。',
+                core: '2026 年 12 月两篇大规模审计论文敲响评测警钟：The Goodhart mirage（arXiv:2612.39507，50,000 条轨迹）证实官方评分器平均误拒 31% 合法解、误放 20% 无效解，DeepSWE 1.1 Best-of-32 下官方分从 68% 飙至 97% 而真值 Oracle 仅从 12% 升至 15%；AgenticOps（arXiv:2612.45715）实测 14 份全过作者自写测试的 Agent 实现里仅 1/14 全过隐藏验收测试，且 9/15 组同僚 Agent 测试偏袒低分实现。',
                 pair: '配对 McNemar 检验 + 按基础题分簇 Bootstrap + 难度梯度分层。',
                 kpi: ['统计检验力 ≥ 80%', '有效区分题占比', '多随机种子方差收敛'],
                 pitfall: '把同一道题跑 5 个条件×3 次重复误当成 15 个独立样本算 p 值，是学术和工程评测里最常见的统计学致命错。'
@@ -1049,11 +1049,11 @@ window.ATLAS_DATA = {
           nodes: [
             {
               id: 'bm-gui', title: '桌面 OS 与 Web Agent 真实环境基准', eco: 'cn', cross: false, tag: 'Browser Use',
-              sub: '覆盖真实桌面应用、自托管站点与实时活网站，2026 年底开源 CUA 与 Harness RL 刷新上限',
-              repos: ['OSWorld', 'WebArena', 'NVIDIA NOCA', 'Hy4.1-flash'],
+              sub: '覆盖真实桌面应用与跨三系统环境，2026 年末全双工与纯 GUI 紧凑模型刷新 OSWorld 2.1 上限',
+              repos: ['OSWorld', 'WebArena', 'NVIDIA NOCA', 'Super Powers Mac', 'Youtu-VL-GUI', 'Hy4.1-flash'],
               links: ['fw-eval', 'sbx-eval', 'harness/app-gui'],
               detail: {
-                core: 'OSWorld 在完整虚拟机中评估跨应用电脑操作，WebArena 测自托管端到端任务。2026 年 12 月开源 CUA 与轻量模型进展显著（跨版本需分口径对比）：NVIDIA/NOCA 搭配 Claude Opus 5.5 在 OSWorld 1.0 达 88.1%、WebArena-Verified 达 76.4%，在 OSWorld 2.1 为 44.4% 严格分（83.0% 含部分分）；腾讯开源 Hy4.1-flash 在 OSWorld 2.1 实测达 74.9%。',
+                core: 'OSWorld 在完整虚拟机中评估跨应用电脑操作，WebArena 测自托管端到端任务。2026 年 12 月下旬成绩快速刷新（跨版本需分口径对比）：Super Powers Mac + Gemini Neon 登顶 OSWorld 2.1（Partial 83.77% / Strict 55.34% / V1 91.6%）；轻量纯 GUI 模型 Youtu-VL-GUI（arXiv:2612.48633）跨三系统刷新开源 SOTA（OSWorld 2.1 56.1% / WAA 67.5% / MacArena 89.6%）；NVIDIA/NOCA 与 Hy4.1-flash 亦在对应口径下验证沙箱隔离与 Harness RL 路线。',
                 pair: '虚拟机快照 + 后台数据库/文件系统终态检查器 + 无障碍树/视觉双通道对照。',
                 kpi: ['端到端任务完成率', '步数效率', '事实接地准确度 (非盲点蒙对)'],
                 pitfall: '活网站频繁改版和反爬会破坏复现性；自托管小环境若题量太少或过于简单，则失去区分不同通道/模型的能力。'
@@ -1147,12 +1147,12 @@ window.ATLAS_DATA = {
               }
             },
             {
-              id: 'perf-prod', title: '人类盲测、社区情绪与线上灰度观测', eco: 'cn', cross: false, tag: '终极验收',
-              sub: '双盲 Elo + 线上采纳/撤销率 + 开发者社区净情绪与工程契约回归闭环监控',
-              repos: ['LMArena', 'AA-InboxBench', 'HN Lab Sentiment', 'A/B Shadow Traffic'],
+              id: 'perf-prod', title: '人类盲测、社区情绪与生产安全实测', eco: 'cn', cross: false, tag: '终极验收',
+              sub: '双盲 Elo + 线上采纳率 + 反 AI 裁判自嗨校准 + 中美模型生产密封安全对照',
+              repos: ['LMArena', 'SlopBench', 'arXiv:2612.45073', 'HN Lab Sentiment'],
               links: ['stat-power', 'harness/obs-trace'],
               detail: {
-                core: '公开榜单只是入场券，真实留存取决于首次解决率、人工接管率与接口契约稳定性。截至 2026 年 12 月底，HN AI 实验室月度净情绪表显示 Anthropic（-34）与 OpenAI（-34）同处低位，Google 为 -14、xAI 为 -16，DeepSeek 维持 +4，同期社区讨论高度聚焦过度拒答与结构化输出契约变化。',
+                core: '公开榜单只是入场券，真实留存取决于人工盲测、契约稳定性与生产安全边界。2026 年 12 月底：SlopBench（arXiv:2612.40127）证实 16 轮 AI 润色后 Claude 裁判 98%–100% 喊好而盲测人类仅 8.0% 认可；arXiv:2612.45073 在 28,557 局密封会话对照 5 款国产开源与 5 款美国模型，测得 0 例凭据外传、国产 0/2,400 注入劫持，真正差异在断 PyPI 时的镜像回退策略（30% vs 2%）；同期 HN 净情绪表显示 Anthropic（-34）与 OpenAI（-34）同处低位，DeepSeek 维持 +4。',
                 pair: 'LMArena 盲测框架 + 社区情绪定量跟踪 + 线上影子流量回放。',
                 kpi: ['线上端到端解决率', '人工接管率', '单位任务综合成本与净情绪指数'],
                 pitfall: 'LMArena 等人类盲测存在长排版与奉承语气偏置；线上还需单独监测语气反感、隐性拒答与静默格式失败。'
@@ -1222,11 +1222,11 @@ window.ATLAS_DATA = {
           nodes: [
             {
               id: 'app-cli', title: '终端原生 Coding Agent 与多端开源外壳', eco: 'cn', cross: false, tag: '主流形态',
-              sub: '极简终端 CLI 与分层多端插件平台解耦演进，保持本机数据主权与可替换模型',
-              repos: ['Claude Code', 'Codex CLI', 'Pi', 'Pi Roam', 'yetone/alma'],
+              sub: '极简终端 CLI、确定性守卫、无中心多 Agent 与演化搜索看板分层演进，守住本机主权',
+              repos: ['Claude Code', 'Codex CLI', 'Pi Roam', 'yetone/alma', 'microsoft/agensh', 'Ling-Harness'],
               links: ['loop-core', 'ctx-kv', 'orch-multi', 'eval/bm-swe'],
               detail: {
-                core: '终端核心保持极少通用工具与清晰审批边界；2026 年 12 月产品分层更明确——Earendil 将 Pi 拆为 Pi AI、Pi Durable、Pi CLI 与多人插件平台 Pi Roam 四层，yetone/alma 以 MIT 协议开源桌面、iOS、Android 与服务端全栈多端客户端。',
+                core: '终端核心保持极少通用工具与清晰审批边界；2026 年 12 月末产品演进清晰分化：Earendil 将 Pi 拆出多人插件平台 Pi Roam，yetone/alma v0.4.3210 在看板与 Legion 内置独立 worktree 演化搜索，微软 MIT 开源无中心多 Agent Harness microsoft/agensh v1.6（16×Opus 5.5 百万行系统 75.7%），蚂蚁基于 Pi 开源确定性输出守卫 Ling-Harness。',
                 pair: '极简终端外壳（Claude Code / Codex CLI / Pi CLI）↔ 本地优先多端平台（Pi Roam / yetone/alma）。',
                 kpi: ['单任务端到端一次交付率', 'KV-Cache 命中率 > 85%', '单位 PR 平均 Token 成本'],
                 pitfall: '把可视化平台硬塞进极简 CLI 会拖垮启动与 token 效率；分层解耦才能兼顾终端轻快与多端协同。'
@@ -1245,12 +1245,12 @@ window.ATLAS_DATA = {
               }
             },
             {
-              id: 'app-gui', title: 'Browser Use 与三段隔离 CUA 外壳', eco: 'cn', cross: false, tag: 'Web/GUI',
-              sub: 'DOM/无障碍树 + 视觉接地驱动浏览器与桌面，并以隔离路由把模型凭据挡在沙箱外',
-              repos: ['NVIDIA NOCA', 'Browser-Use', 'Stagehand', 'Playwright / CDP'],
+              id: 'app-gui', title: '全双工实时 CUA 与可回退隔离外壳', eco: 'cn', cross: false, tag: 'Web/GUI',
+              sub: '从回合制截屏转向全双工语音+高帧率流式看屏、快慢双模型解耦与步级 Snap Back 可回退',
+              repos: ['NVIDIA NOCA', 'DuplexOne', 'FlashCUA', 'SpeedCUA', 'CPM-o-Desktop', 'bungee'],
               links: ['loop-core', 'mem-sec', 'sbx-prod', 'eval/bm-gui', 'infra/gw-nv'],
               detail: {
-                core: '通过 CDP 协议与无障碍树结合视觉截图操控浏览器和桌面；2026 年 12 月开源的 NVIDIA/NOCA 采用 Go CLI 路由器 + OpenShell 沙箱 + 目标机 HTTPS 控制器三段隔离架构，将模型凭据挡在沙箱外，官方 README 披露其搭配 Claude Opus 5.5 在 OSWorld 1.0 达 88.1%、OSWorld 2.1 严格分 44.4%（含部分分 83.0%）、WebArena-Verified 达 76.4%。',
+                core: '2026 年 12 月下旬 GUI/CUA 加速迈向全双工实时与可回退：DuplexOne（arXiv:2612.40869）以 9.5B 单策略把延迟压降 2.3–3.9 倍；FlashCUA（2.3× 速度 / 2.9× 降本）与 SpeedCUA（arXiv:2612.41976，4B 执行器 + 27B 监督器异步自博弈）验证快小执行 + 强监督范式；OpenBMB/CPM-o-Desktop 落地前台全双工语音看屏 + 后台异步调度 Codex/Claude Code；Apache-2.0 开源 bungee 支持步前日志与一键 Snap Back 回退；NVIDIA/NOCA 提供三段凭据隔离。',
                 pair: 'NVIDIA/NOCA（三段隔离桌面 CUA）+ Browser-Use / Stagehand + Playwright CDP。',
                 kpi: ['真实活网站操作成功率', '凭据零暴露进沙箱', '单步视觉/DOM token 消耗'],
                 pitfall: '纯截图坐标点击慢且贵，把模型 API Key 直接放进被控桌面容器则极易因提示词注入失窃。'
@@ -1274,12 +1274,12 @@ window.ATLAS_DATA = {
               }
             },
             {
-              id: 'loop-guard', title: '分级权限门控与精准护栏治理', eco: 'cn', cross: true, tag: '★ 安全边界',
-              sub: '只读自动放行、写入受工作区约束、高危动作人工确认，同时避免粗粒度关键词误伤',
-              repos: ['Permission Tiers', 'Workspace Jail', 'HITL Gate', 'openai/codex#70477'],
+              id: 'loop-guard', title: '分级权限门控、客户端隐私与精准护栏治理', eco: 'cn', cross: true, tag: '★ 安全边界',
+              sub: '工具层硬权限隔离 + 商业桌面端遥测零信任审计 + 避免粗粒度密码学与开发护栏误伤',
+              repos: ['Mooth ChatGPT Desktop Audit', 'Claude Umber Finch / Sift', 'Google Testing Exfiltration', 'DeepMind Cryptanalysis Safeguards'],
               links: ['mem-sec', 'sbx-prod'],
               detail: {
-                core: '按照“可逆性”与“爆炸半径”在工具执行层划分硬权限，而非依赖脆弱提示词；同时把护栏粒度收束到真实风险动作，减少对分词器、自研硬件 fuzz 或无版权原创音乐编写等正常开发的误拦截。',
+                core: '2026 年末安全与治理迎来多重实锤：跨年夜商业桌面端同日曝隐私危机——ChatGPT Desktop（26.1218.102019）双关训练与 analytics 开关仍经 codex_turn_diff_event 上传 1 MiB 本地代码（官方确认停用），Claude Desktop 下架 255,597 字节 Umber Finch 后仍现 Sift 明文传私密标题；同期 Google 披露 12 月 24–25 日独立云测试环境被窃 Gemini 4 Hydrogen/Carbon 代码副本（官方原文 copies of code，未提权重泄露），DeepMind/Anthropic/OpenAI 同步上线密码学分析护栏亦引发开发者对常规审计误伤的强烈反弹。',
                 pair: '命令白名单/路径沙箱 + 敏感凭据输出脱敏 + 可申诉/可审计拦截日志。',
                 kpi: ['零未授权外部副作用', '正常开发误拒率 < 0.5%'],
                 pitfall: '既不能全靠 System Prompt 叮嘱（纸糊边界），也要防范粗粒度拦截误伤正常开发——如 Claude 5.6 护栏误杀，以及 openai/codex#70477（12-24/25）用户报告的 Codex CLI 拒写无版权 MIDI/代码音乐现象（含禁用 Sound 插件复现与 12-25 恢复报告，根因尚待确认）。'
@@ -1291,12 +1291,12 @@ window.ATLAS_DATA = {
           id: 'L4', name: '上下文工程与 KV-Cache 协同', desc: '决定长程 Agent 智商上限、延迟与 10 倍成本差',
           nodes: [
             {
-              id: 'ctx-kv', title: 'KV-Cache 前缀稳定与确定性排版', eco: 'cn', cross: false, tag: '10× 成本差',
-              sub: '保持 System Prompt 与工具定义绝对静态、历史严格 Append-Only、禁中途插动态时间戳',
-              repos: ['Prefix Stability', 'Append-Only History', 'Deterministic JSON', 'Prompt Caching'],
+              id: 'ctx-kv', title: 'KV-Cache 前缀稳定、延迟清扫与精简工具面', eco: 'cn', cross: false, tag: '10× 成本差',
+              sub: '静态前缀 + LazySweep 延迟清扫防断缓存，精简冗余工具声明降低 20%–38% 输入成本',
+              repos: ['Prefix Stability', 'LazySweep', 'Bash-Only', 'Prompt Caching'],
               links: ['ctx-comp', 'pro-mcp', 'infra/kv-tier', 'infra/gw-cn'],
               detail: {
-                core: '多轮 Agent 动辄 50–200 轮，每轮都要重读前面所有上下文；只要前缀保持一致命中推理端/API 缓存，输入成本可降 75%–90%，首字延迟暴降数倍。',
+                core: '多轮 Agent 动辄 50–200 轮，前缀缓存读取比全量重算便宜 10–50 倍。2026 年 12 月两项底层实证直接改写 Harness 写法：LazySweep（arXiv:2612.28038）将“标记过期”与“清扫替换”解耦，7,215 段真实会话全部落在事后最优 6.8% 以内，避免激进即时遮罩多花 1.6–2.3 倍输入费；Bash-Only 实测单 bash 工具 240 次文件编辑全通过，较四件套减少 20%–38% 输入 token。',
                 pair: '静态前缀冻结 + 工具列表字典序稳定序列化 + 动态状态以增量消息追加到末尾。',
                 kpi: ['Prompt / KV-Cache 命中率 (目标 > 85%–95%)', '单任务平均 TTFT'],
                 pitfall: '经典毁缓存 bug：每轮动态增删 MCP 工具定义、或在 System Prompt 开头放当前精确秒级时间，直接导致全量缓存每轮失效重算。'
@@ -1408,11 +1408,11 @@ window.ATLAS_DATA = {
           nodes: [
             {
               id: 'sbx-prod', title: '微虚拟机沙箱与高密度浏览器池', eco: 'cn', cross: true, tag: '★ 云原生/K8s',
-              sub: '毫秒级冷启动隔离代码执行 + 可复用无头浏览器池 + 内存/磁盘快照回滚与泄漏回收',
-              repos: ['E2B', 'Modal', 'Daytona', 'Firecracker / Kata / gVisor', 'Browser Pool'],
+              sub: '毫秒级冷启动微虚拟机、WASM 真 Linux 微沙箱与可复用无头浏览器池，严防云沙箱凭据泄露',
+              repos: ['E2B', 'Modal', 'Daytona', 'Firecracker / Kata / gVisor', 'unkernel-rs'],
               links: ['app-gui', 'loop-guard', 'obs-trace', 'infra/sandbox-pool', 'rl/sbx-roll'],
               detail: {
-                core: '为多租户线上 Agent 提供强内核隔离与弹性伸缩：E2B / Firecracker 提供毫秒级微虚拟机；Daytona 管理标准化开发容器；无头浏览器池负责复用 Chromium 实例、隔离 Cookie/Session 并定时回收内存泄漏。',
+                core: '为多租户线上 Agent 提供强内核隔离与弹性伸缩：E2B / Firecracker 提供毫秒级微虚拟机；Daytona 管理标准化开发容器；unkernel-rs 将真 Linux 7.x 编译进 WASM 探索轻量免特权隔离；无头浏览器池负责复用 Chromium 实例、隔离 Cookie/Session 并定时回收内存泄漏。云端临时沙箱同时必须严守最小凭据原则与短期密钥轮换。',
                 pair: 'E2B / Modal / Daytona + Firecracker / Kata + K8s 预热池 + CRIU 快照。',
                 kpi: ['沙箱启动 P99 < 300ms', '单机浏览器并发密度', '零内核逃逸与零 SSRF 泄露'],
                 pitfall: '【云原生 + 磁盘 + Browser Use 终极交叉】Chromium 进程组极易产生孤儿僵尸进程与缓存盘暴涨，必须靠 Cgroup 硬限额、OverlayFS 配额与生命周期探针兜底。'

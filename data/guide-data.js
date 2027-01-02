@@ -653,8 +653,8 @@ window.ATLAS_GUIDE_DATA = {
           { label: 'CUDA Kernel & Inference', url: 'https://x.ai/careers' },
           { label: 'Coding & Reasoning Agents', url: 'https://x.ai/careers' }
         ],
-        stack: '十万卡自建超算集群 / Rust & C++ / JAX & PyTorch / 扁平 MTS 文化',
-        signal: '极简扁平，以 Member of Technical Staff 为统一头衔，直看极限底层动手与交付速度。'
+        stack: 'Grok 5 (1.8T Looped) / 22 万卡 C++ 训练栈 / Rust & C++ / 扁平 MTS 文化',
+        signal: '极简扁平，以 Member of Technical Staff 为统一头衔，2026 年末以 SpaceX Super Intelligence 推出 1.8T Looped 架构 Grok 5 Beta。'
       },
       {
         id: 'meta',
@@ -794,8 +794,8 @@ window.ATLAS_GUIDE_DATA = {
           { label: '阿里云 PAI 训推引擎', url: 'https://talent.alibaba.com/off-campus/position-list?lang=zh&keywords=PAI' },
           { label: '云原生 GPU 调度与推理', url: 'https://talent.alibaba.com/off-campus/position-list?lang=zh&keywords=AI%20Infra' }
         ],
-        stack: 'Qwen 全尺寸开源基座 / vLLM & SGLang 共建 / PAI-Megatron / 弹性集群',
-        signal: 'vLLM 官方点名的核心生产采用与贡献方，基座研发与云端推理部署双向扩招。'
+        stack: 'Qwen4 / Qwen-Image-3.5 & Audio-4-TTS / vLLM & SGLang 共建 / PAI-Megatron',
+        signal: 'vLLM 官方点名的核心生产采用与贡献方，2026 年底多模态图像与双英文语音榜持续刷新上限。'
       },
       {
         id: 'tencent',
@@ -881,8 +881,8 @@ window.ATLAS_GUIDE_DATA = {
           { label: '全模态低时延流式推理', url: 'https://minimax.jobs.feishu.cn/' },
           { label: 'Agent 基础设施与全球化产品', url: 'https://minimax.jobs.feishu.cn/' }
         ],
-        stack: 'Lightning Attention / MoE / 流式语音视频文本推理 / 全球化高并发服务',
-        signal: '官方飞书招聘门户直投，在长上下文线性注意力与全模态推理成本控制上独具壁垒。'
+        stack: 'MiniMax M4 (2.74T/66B MoE · MSA2 & MFlashKV) / 流式多模态推理 / 高并发服务',
+        signal: '官方飞书招聘门户直投，M4 在 GB300 NVL72 960 并发与 SGLang 174.6K tok/s/GPU 展现高并发 KV 压缩工程壁垒。'
       },
       {
         id: 'stepfun',
