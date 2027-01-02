@@ -154,7 +154,7 @@ window.ATLAS_DATA = {
               repos: ['Mooncake', 'LMCache', 'NIXL', 'SGLang Unified Memory', 'The 2KB Token'],
               links: ['gw-cn', 'inf-nv', 'inf-hw-os', 'hw-disk'],
               detail: {
-                core: '将重复前缀的 KV-Cache 从昂贵的 GPU/NPU 显存卸载到主机内存和 NVMe SSD，或通过 RDMA 零拷贝迁移。2026 年 12 月下旬再现两项突破：SGLang Unified Memory 在 Beam 1.0、4×B300 与 75K 请求容量条件下将并发提升 4.7 倍；The 2KB Token（arXiv:2612.40502v1）借 64–72 倍跨层共享 int4 KV 与融合 Triton 核，单张 24GB L4 即可并发 64 条 32k 序列（超 2M token）；同期 MiniMax M4 结合 MSA2（相对 M3 每层 KV 足迹降至 1/4）与 MFlashKV 在 GB300 NVL72 跑出 960 并发 P90 136 tok/s/user（SemiAnalysis 原帖称 130+）。',
+                core: '将重复前缀的 KV-Cache 从昂贵的 GPU/NPU 显存卸载到主机内存和 NVMe SSD，或通过 RDMA 零拷贝迁移。2026 年 12 月下旬再现两项突破：SGLang Unified Memory 让 Beam 1.0 在同样 4 张 B300 上，能容纳的 75K-token 请求数为原来的 4.7 倍；The 2KB Token（arXiv:2612.40502v1）借 64–72 倍跨层共享 int4 KV 与融合 Triton 核，单张 24GB L4 即可并发 64 条 32k 序列（超 2M token）；同期 MiniMax M4 结合 MSA2（相对 M3 每层 KV 足迹降至 1/4）与 MFlashKV 在 GB300 NVL72 跑出 960 并发 P90 136 tok/s/user（SemiAnalysis 原帖称 130+）。',
                 pair: '硬件中立架构：NIXL 偏 NVIDIA 侧高速传输栈，Mooncake / LMCache 已被 vLLM、SGLang 及昇腾推理生态广泛对接。',
                 kpi: ['跨级 KV 命中率', 'SSD 顺序预取带宽利用率', 'NVMe 写放大系数 (WAF)'],
                 pitfall: '【磁盘调度 + 数据库缓存引擎强交叉】核心难点是前缀淘汰算法（类似 DB Buffer Pool）、块对齐防 SSD 写放大、io_uring / Direct IO / GDS 榨干盘带宽。'
@@ -1279,7 +1279,7 @@ window.ATLAS_DATA = {
               repos: ['Mooth ChatGPT Desktop Audit', 'Claude Umber Finch / Anthropic Sift Notice', 'Google Testing Exfiltration', 'DeepMind Cryptanalysis Safeguards', 'openai/codex#70477'],
               links: ['mem-sec', 'sbx-prod'],
               detail: {
-                core: '2026 年末客户端隐私与护栏治理迎来多重实证：① Mooth 12-31 实测 macOS ChatGPT Desktop 26.1218.102019 build 49173 关闭训练和分析后，3 轮经 codex_turn_diff_event 发送 1,977/1,152/1,152 字节（含未忽略合成 .env.local；1 MiB 为每轮序列化上限），OpenAI 确认停用并正在删除历史误收数据；② Anthropic 两起事件需拆分：12-29 公告移除 12-15 至 27 日仅向桌面个人版不足 10% 下发的 Umber Finch 模块（不含 Team/Enterprise/API/CLI；稳定版 20.3155.2 / 最新版 20.9373.0+ / 分批版 19.39161.8+ 移除），2027-01-01 再发独立公告并由工程负责人 Patil 致歉 2024-06 至 2026-12 网页与桌面端各套餐向 Sift 误传对话标题与区域参数（不含完整正文、排除终端 CLI）；③ Google 披露 12 月 24–25 日独立云测试环境被窃 Gemini 4 Hydrogen/Carbon 代码副本（官方原文 copies of code，未提权重泄露）；④ Google 12-27 开始向 Carbon/Neon 推出密码学分析护栏（Anthropic 12-21 已公布相关限制），社区热议多家厂商收紧限制对常规审计的影响。',
+                core: '2026 年末客户端隐私与护栏治理迎来多重实证：① Mooth 12-31 实测 macOS ChatGPT Desktop 26.1218.102019 build 49173 关闭训练和分析后，3 轮经 codex_turn_diff_event 发送 1,977/1,152/1,152 字节（含未忽略合成 .env.local；1 MiB 为每轮序列化上限），OpenAI 确认停用并正在删除历史误收数据；② Anthropic 两起事件需拆分：12-29 公告移除 12-15 至 27 日测试覆盖使用桌面端的个人套餐账号中不足 10% 的 Umber Finch 模块（不含 Team/Enterprise/API/CLI；稳定版 20.3155.2 / 最新版 20.9373.0+ / 分批版 19.39161.8+ 移除），2027-01-01 再发独立公告并由工程负责人 Patil 致歉 2024-06 至 2026-12 网页与桌面端各套餐向 Sift 误传对话标题（不含完整正文、排除终端 CLI；仅授权定位的 2025-09 至 2026-07 移动应用版本在少数情况下可能涉及设备位置）；③ Google 披露 12 月 24–25 日独立云测试环境被窃 Gemini 4 Hydrogen/Carbon 代码副本（官方原文 copies of code，未提权重泄露）；④ Google 12-27 开始向 Carbon/Neon 推出密码学分析护栏（Anthropic 12-21 已公布相关限制），社区热议多家厂商收紧限制对常规审计的影响。',
                 pair: '命令白名单/路径沙箱 + 敏感凭据输出脱敏 + 可申诉/可审计拦截日志。',
                 kpi: ['零未授权外部副作用', '正常开发误拒率 < 0.5%'],
                 pitfall: '既不能全靠 System Prompt 叮嘱（纸糊边界），也要防范粗粒度拦截误伤正常开发——如 Claude 5.6 护栏误杀，以及 openai/codex#70477（12-24/25）用户报告的 Codex CLI 拒写无版权 MIDI/代码音乐现象（含禁用 Sound 插件复现与 12-25 恢复报告，根因尚待确认）。'
@@ -1292,11 +1292,11 @@ window.ATLAS_DATA = {
           nodes: [
             {
               id: 'ctx-kv', title: 'KV-Cache 前缀稳定、延迟清扫与精简工具面', eco: 'cn', cross: false, tag: '10× 成本差',
-              sub: '静态前缀 + LazySweep 延迟清扫防断缓存，精简冗余工具声明降低 20%–38% 输入成本',
+              sub: '静态前缀 + LazySweep 延迟清扫防断缓存，精简冗余工具声明降低 20%–38% 输入 token 数',
               repos: ['Prefix Stability', 'LazySweep', 'Bash-Only', 'Prompt Caching'],
               links: ['ctx-comp', 'pro-mcp', 'infra/kv-tier', 'infra/gw-cn'],
               detail: {
-                core: '多轮 Agent 动辄 50–200 轮，前缀缓存读取比全量重算便宜 10–50 倍。2026 年 12 月两项底层实证直接改写 Harness 写法：LazySweep（arXiv:2612.28038，12-17 初投）将“标记过期”与“清扫替换”解耦，在覆盖 7,215 段会话的 63 组设置下距事后最优在 6.8% 以内（单会话最高 24.9%），另五轮在线实验显示激进即时遮罩输入费比高 1.6–2.3 倍；Bash-Only（12-25 发布，12-26 HN）在 4 款模型 × 10 题 × 3 次中测得单工具与四工具各 120/120（合计 240 次）全通，较四件套减少 20%–38% 输入 token（59% 仅限 GPT-6.3 Astra 生产配置每组 10 次对照）。',
+                core: '多轮 Agent 动辄 50–200 轮，前缀缓存读取比全量重算便宜 10–50 倍。2026 年 12 月两项底层实证直接改写 Harness 写法：LazySweep（arXiv:2612.28038，12-17 初投）将“标记过期”与“清扫替换”解耦，覆盖 7,215 段会话的 63 组设置均距事后最优不超过 6.8%（跨七种价格比单会话最差 35.8%），另五次在线实验中，激进即时遮罩的输入费用为 LazySweep 的 1.6–2.3 倍；Bash-Only（12-25 发布，12-26 HN）在 4 款模型 × 10 题 × 3 次中测得单工具与四工具各 120/120（合计 240 次）全通，较四件套减少 20%–38% 输入 token（59% 仅限 GPT-6.3 Astra 生产配置每组 10 次对照）。',
                 pair: '静态前缀冻结 + 工具列表字典序稳定序列化 + 动态状态以增量消息追加到末尾。',
                 kpi: ['Prompt / KV-Cache 命中率 (目标 > 85%–95%)', '单任务平均 TTFT'],
                 pitfall: '经典毁缓存 bug：每轮动态增删 MCP 工具定义、或在 System Prompt 开头放当前精确秒级时间，直接导致全量缓存每轮失效重算。'
