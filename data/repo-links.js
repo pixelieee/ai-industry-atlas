@@ -40,7 +40,7 @@ window.ATLAS_REPO_LINKS = {
   'LMCache': 'https://github.com/LMCache/LMCache',
   'NIXL': 'https://github.com/ai-dynamo/nixl',
   'SGLang Unified Memory': 'https://x.com/sgl_project/status/2137961954685903220',
-  'The 2KB Token': 'https://arxiv.org/abs/2612.40502',
+  'The 2KB Token': 'https://arxiv.org/abs/2612.40502v1',
   'DeepSeek 3FS': 'https://github.com/deepseek-ai/3FS',
   'JuiceFS': 'https://github.com/juicedata/juicefs',
   'Alluxio': 'https://github.com/Alluxio/alluxio',
@@ -102,7 +102,8 @@ window.ATLAS_REPO_LINKS = {
   'E2B': 'https://github.com/e2b-dev/e2b',
   'Modal': 'https://modal.com/',
   'Daytona': 'https://github.com/daytonaio/daytona',
-  'unkernel-rs': 'https://simonwillison.net/2026/Dec/31/unkernel/',
+  'pithings/unkernel': 'https://github.com/pithings/unkernel',
+  'unkernel-rs': 'https://github.com/NJannasch/unkernel-rs',
   'Ceph': 'https://github.com/ceph/ceph',
 
   // === 02. DATA ENGINEERING ===
@@ -174,11 +175,11 @@ window.ATLAS_REPO_LINKS = {
   'Hy4.1-flash': 'https://huggingface.co/tencent/Hy4.1-flash',
   'Qwen-Image-3.5': 'https://x.com/Alibaba_Qwen/status/2138184689110405281',
   'Qwen-Audio-4-TTS': 'https://x.com/ArtificialAnlys/status/2138152552936124831',
-  'Beating Neural Nets with Code': 'https://x.com/Trinkle23897/status/2136741783677829219',
+  'Beating Neural Nets with Code': 'https://trinkle23897.github.io/beating-neural-nets/',
   'yetone/ichor': 'https://github.com/yetone/ichor',
 
   // === 05. EVALUATION & BENCHMARKS ===
-  'The Goodhart mirage': 'https://arxiv.org/abs/2612.39507',
+  'The Goodhart mirage': 'https://arxiv.org/abs/2612.39507v2',
   'SlopBench': 'https://arxiv.org/abs/2612.40127',
   'AgenticOps': 'https://arxiv.org/abs/2612.45715',
   'arXiv:2612.45073': 'https://arxiv.org/abs/2612.45073',
@@ -231,7 +232,8 @@ window.ATLAS_REPO_LINKS = {
   'LazySweep': 'https://arxiv.org/abs/2612.28038',
   'Bash-Only': 'https://ytimesy.com/blog/bash-only',
   'Mooth ChatGPT Desktop Audit': 'https://mooth.ai/blog/chatgpt-desktop-privacy-switch-bypass',
-  'Claude Umber Finch / Sift': 'https://support.claude.com/en/articles/19289096-removing-a-fraud-prevention-test-from-claude',
+  'Claude Umber Finch': 'https://support.claude.com/en/articles/19289096-removing-a-fraud-prevention-test-from-claude',
+  'Anthropic Sift Notice': 'https://support.claude.com/en/articles/19350237-chat-titles-and-location-data-erroneously-shared-with-our-fraud-prevention-provider',
   'Google Testing Exfiltration': 'https://blog.google/innovation-and-ai/technology/safety-security/unauthorized-exfiltration-testing-environment/',
   'DeepMind Cryptanalysis Safeguards': 'https://deepmind.google/blog/dedicated-cryptanalysis-safeguards-for-gemini/',
   'JFrog LeaderboardCoup': 'https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/',

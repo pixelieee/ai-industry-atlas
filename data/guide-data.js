@@ -654,7 +654,7 @@ window.ATLAS_GUIDE_DATA = {
           { label: 'Coding & Reasoning Agents', url: 'https://x.ai/careers' }
         ],
         stack: 'Grok 5 (1.8T Looped) / 22 万卡 C++ 训练栈 / Rust & C++ / 扁平 MTS 文化',
-        signal: '极简扁平，以 Member of Technical Staff 为统一头衔，2026 年末以 SpaceX Super Intelligence 推出 1.8T Looped 架构 Grok 5 Beta。'
+        signal: '极简扁平，以 Member of Technical Staff 为统一头衔，2026 年末以 SpaceX Super Intelligence 推出 1.8T Looped 受限 Beta Grok 5 Beta。'
       },
       {
         id: 'meta',
