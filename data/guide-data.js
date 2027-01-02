@@ -625,18 +625,18 @@ window.ATLAS_GUIDE_DATA = {
         tier: 'tier1',
         region: 'overseas',
         name: 'NVIDIA',
-        hq: '全栈算力底座',
+        hq: '全栈算力与前沿模型底座',
         careersUrl: 'https://jobs.nvidia.com/careers',
-        roleIds: ['inference-kernel', 'infra-sre', 'pretrain-sys'],
-        nodeRefs: ['infra/op-nv', 'infra/gw-nv', 'infra/hw-nv'],
+        roleIds: ['inference-kernel', 'infra-sre', 'pretrain-sys', 'agent-harness'],
+        nodeRefs: ['infra/op-nv', 'infra/gw-nv', 'harness/app-gui'],
         tracks: [
           { label: 'CUDA / CUTLASS Kernel', url: 'https://jobs.nvidia.com/careers?query=CUDA' },
           { label: 'TensorRT-LLM / Dynamo', url: 'https://jobs.nvidia.com/careers?query=TensorRT-LLM' },
           { label: 'Megatron-LM / NeMo', url: 'https://jobs.nvidia.com/careers?query=Megatron' },
           { label: 'NCCL & Cluster Network', url: 'https://jobs.nvidia.com/careers?query=NCCL' }
         ],
-        stack: 'CUDA C++ / PTX / CuTe-DSL / NVLink & IB / TransformerEngine / FP8-FP4',
-        signal: '软硬协同定义者，对 GPU 内存层次、集合通信与底层 C++/CUDA 功底要求最硬核。'
+        stack: 'CUDA C++ / PTX / NVLink & IB / Dynamo / 前沿模型与开源 CUA（NOCA）',
+        signal: '覆盖 GPU 内存层次、集合通信与底层 C++/CUDA 研发；2026 年 12 月公开表态切入前沿模型研发并开源三段隔离 CUA（NVIDIA/NOCA）。'
       },
       {
         id: 'xai',
@@ -653,8 +653,8 @@ window.ATLAS_GUIDE_DATA = {
           { label: 'CUDA Kernel & Inference', url: 'https://x.ai/careers' },
           { label: 'Coding & Reasoning Agents', url: 'https://x.ai/careers' }
         ],
-        stack: '十万卡自建超算集群 / Rust & C++ / JAX & PyTorch / 扁平 MTS 文化',
-        signal: '极简扁平，以 Member of Technical Staff 为统一头衔，直看极限底层动手与交付速度。'
+        stack: 'Grok 5 (1.8T Looped) / 22 万卡 C++ 训练栈 / Rust & C++ / 扁平 MTS 文化',
+        signal: '极简扁平，以 Member of Technical Staff 为统一头衔，2026 年末以 SpaceX Super Intelligence 推出 1.8T Looped 受限 Beta Grok 5 Beta。'
       },
       {
         id: 'meta',
@@ -794,8 +794,8 @@ window.ATLAS_GUIDE_DATA = {
           { label: '阿里云 PAI 训推引擎', url: 'https://talent.alibaba.com/off-campus/position-list?lang=zh&keywords=PAI' },
           { label: '云原生 GPU 调度与推理', url: 'https://talent.alibaba.com/off-campus/position-list?lang=zh&keywords=AI%20Infra' }
         ],
-        stack: 'Qwen 全尺寸开源基座 / vLLM & SGLang 共建 / PAI-Megatron / 弹性集群',
-        signal: 'vLLM 官方点名的核心生产采用与贡献方，基座研发与云端推理部署双向扩招。'
+        stack: 'Qwen4 / Qwen-Image-3.5 & Audio-4-TTS / vLLM & SGLang 共建 / PAI-Megatron',
+        signal: 'vLLM 官方点名的核心生产采用与贡献方，2026 年底多模态图像与双英文语音榜持续刷新上限。'
       },
       {
         id: 'tencent',
@@ -847,8 +847,8 @@ window.ATLAS_GUIDE_DATA = {
           { label: 'AutoGLM（GUI / Browser Agent）', url: 'https://zhipu-ai.jobs.feishu.cn/' },
           { label: '校招与实习通道', url: 'https://lslfd0slxc.jobs.feishu.cn/zhipucampus' }
         ],
-        stack: 'GLM 全系列 / slime 高性能 RL 框架 / AutoGLM GUI Agent / 大规模评测',
-        signal: '官方飞书招聘门户直投，在开源 RL 框架（slime）与端到端 GUI Agent 持续高频产出。'
+        stack: 'GLM-5.4 Loop Transformer 开源权重 / slime 高性能 RL 框架 / AutoGLM GUI Agent',
+        signal: '官方飞书招聘门户直投，2026 年底开源首个 Loop Transformer 旗舰 GLM-5.4 并在 slime 与 GUI Agent 持续高频产出。'
       },
       {
         id: 'kimi',
@@ -864,8 +864,8 @@ window.ATLAS_GUIDE_DATA = {
           { label: 'Mooncake KV-Cache 与推理', url: 'https://careers.kimi.com/' },
           { label: 'RL Scaling & Coding Agent', url: 'https://careers.kimi.com/' }
         ],
-        stack: 'Mooncake PD 分离架构 / Checkpoint Engine / Muon 优化器 / 大规模 RL',
-        signal: '独立官方招聘站 careers.kimi.com，Mooncake 架构深刻影响全行业推理系统设计。'
+        stack: 'Kimi K3.2 Flash (1M ctx · 计划开放 API/权重) / Mooncake PD 分离 / Checkpoint Engine / 大规模 RL',
+        signal: '独立官方招聘站 careers.kimi.com；Mooncake PD 分离设计与 K3.2 Flash 公布的 $0.006/1M 缓存定价突出长上下文推理成本控制。'
       },
       {
         id: 'minimax',
@@ -881,8 +881,8 @@ window.ATLAS_GUIDE_DATA = {
           { label: '全模态低时延流式推理', url: 'https://minimax.jobs.feishu.cn/' },
           { label: 'Agent 基础设施与全球化产品', url: 'https://minimax.jobs.feishu.cn/' }
         ],
-        stack: 'Lightning Attention / MoE / 流式语音视频文本推理 / 全球化高并发服务',
-        signal: '官方飞书招聘门户直投，在长上下文线性注意力与全模态推理成本控制上独具壁垒。'
+        stack: 'MiniMax M4 (2.74T/66B MoE · MSA2 & MFlashKV) / 流式多模态推理 / 高并发服务',
+        signal: '官方飞书招聘门户直投，M4 在 GB300 NVL72 960 并发与 SGLang 174.6K tok/s/GPU 展现高并发 KV 压缩工程壁垒。'
       },
       {
         id: 'stepfun',
@@ -935,8 +935,8 @@ window.ATLAS_GUIDE_DATA = {
           { label: 'Inference & Distributed Infra', url: 'https://mistral.ai/careers/' },
           { label: 'Applied AI & Coding Agents', url: 'https://mistral.ai/careers/' }
         ],
-        stack: '高效率 MoE / vLLM 深度协作 / 分布式训练 / 巴黎 & 帕洛阿尔托 & 伦敦',
-        signal: '极精干高密度研究工程团队，效率导向，覆盖欧洲与硅谷核心岗位。'
+        stack: '高效率 MoE / Mistral Discovery 科研 AI / vLLM 深度协作 / 分布式训练',
+        signal: '极精干高密度研究工程团队，效率导向，2026 年底同步布局面向科研人员的 Mistral Discovery。'
       },
       {
         id: 'perplexity',
